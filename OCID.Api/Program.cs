@@ -70,6 +70,7 @@ try
     builder.Services.AddDatabase(builder.Configuration);
     builder.Services.AddInfraServices();
     builder.Services.AddAppServices();
+    builder.Services.AddRedisClient(builder.Configuration);
     builder.Services.AddHealthChecks();
 
     var app = builder.Build();
