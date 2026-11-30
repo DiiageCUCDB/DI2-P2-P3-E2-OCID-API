@@ -7,12 +7,13 @@ using Scalar.AspNetCore;
 try
 {
     var builder = WebApplication.CreateBuilder(args);
-    builder.AddNLogLogging();
 
     builder.Services.AddControllers()
         .AddJsonOptions(options =>
         {
-            options.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter(System.Text.Json.JsonNamingPolicy.SnakeCaseUpper));
+            options.JsonSerializerOptions.Converters.Add(
+                new System.Text.Json.Serialization.JsonStringEnumConverter(System.Text.Json.JsonNamingPolicy
+                    .SnakeCaseUpper));
         });
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddOpenApi();
@@ -76,12 +77,8 @@ try
 }
 catch (Exception ex)
 {
-    NLog.LogManager.GetCurrentClassLogger().Error(ex, "Application stopped because of an exception");
-}
-finally
-{
-    // Flush and stop NLog's background threads before the process exits
-    NLog.LogManager.Shutdown();
+    Console.WriteLine(ex);
+    throw;
 }
 
 /// <summary>
