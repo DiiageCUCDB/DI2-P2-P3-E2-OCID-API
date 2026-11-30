@@ -32,4 +32,8 @@
     <ProjectReference Include="..\OCID.Infrastructure\OCID.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Extensions\" />
+  </ItemGroup>
+
 </Project>
