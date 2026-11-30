@@ -20,18 +20,46 @@ public abstract class BaseController : ControllerBase
 {
     private readonly ILogService _logService;
 
-    protected BaseController(ILogService logService)
+    protected BaseController(ILogService logService) => _logService = logService;
+
+    private ILogger Logger =>
+        HttpContext.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(GetType());
+
+    protected string? ClientIp
     {
-        _logService = logService;
+        get
+        {
+            var ip = HttpContext.Connection.RemoteIpAddress;
+            if (ip is null) return null;
+            return (ip.IsIPv4MappedToIPv6 ? ip.MapToIPv4() : ip).ToString();
+        }
     }
 
-    /// <summary>Id de l'utilisateur authentifié, ou <c>null</c> si anonyme / claim absent.</summary>
     protected Guid? CurrentUserId =>
         Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
 
-    /// <summary>
-    /// Crée rapidement un log. Si <paramref name="userId"/> est omis, l'utilisateur courant est utilisé.
-    /// </summary>
-    protected Task LogAsync(string eventName, Guid? userId = null, CancellationToken cancellationToken = default)
-        => _logService.CreateAsync(eventName, userId ?? CurrentUserId, cancellationToken);
+    /// <summary>Id de l'application cliente (claim "client_id"), ou null.</summary>
+    protected Guid? CurrentApplicationId =>
+        Guid.TryParse(User.FindFirstValue("client_id"), out var id) ? id : null;
+
+    protected async Task LogAsync(
+        string eventName,
+        Guid? userId = null,
+        Guid? applicationId = null,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            await _logService.CreateAsync(
+                eventName,
+                userId ?? CurrentUserId,
+                applicationId ?? CurrentApplicationId,
+                ClientIp,
+                ct);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Failed to write audit log {Event}", eventName);
+        }
+    }
 }
