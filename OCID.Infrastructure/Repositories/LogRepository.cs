@@ -10,7 +10,7 @@ public class LogRepository : ILogRepository
 
     public LogRepository(AppDbContext db) => _db = db;
 
-    public async Task<Logs> AddAsync(Logs log, CancellationToken cancellationToken = default)
+    public async Task<LogEntry> AddAsync(LogEntry log, CancellationToken cancellationToken = default)
     {
         _db.Logs.Add(log);
         await _db.SaveChangesAsync(cancellationToken);

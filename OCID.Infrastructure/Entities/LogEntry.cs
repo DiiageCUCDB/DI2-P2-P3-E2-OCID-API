@@ -10,7 +10,7 @@ public class LogEntry
 {
     [Key]
     [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
-    public long Id { get; set; }
+    public Guid Id { get; set; }
 
     [MaxLength(100)]
     public string Event { get; set; } = default!;

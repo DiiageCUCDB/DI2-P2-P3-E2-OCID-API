@@ -15,7 +15,7 @@ public class LogService : ILogService
         if (string.IsNullOrWhiteSpace(eventName))
             throw new ArgumentException("Event name is required.", nameof(eventName));
 
-        var log = new Logs
+        var log = new LogEntry
         {
             Event = eventName.Trim(),
             UserId = userId

@@ -4,5 +4,5 @@ namespace OCID.Infrastructure.Interfaces;
 
 public interface ILogRepository
 {
-    Task<Logs> AddAsync(Logs log, CancellationToken cancellationToken = default);
+    Task<LogEntry> AddAsync(LogEntry log, CancellationToken cancellationToken = default);
 }
