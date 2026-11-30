@@ -12,10 +12,17 @@ public class AppDbContext : DbContext
     /// <param name="options">Options du contexte (fournisseur SQL Server, chaîne de connexion).</param>
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
-    public DbSet<Users> Users => Set<Users>();
-    public DbSet<Applications> Applications => Set<Applications>();
-    public DbSet<Tokens> Tokens => Set<Tokens>();
-    public DbSet<Logs> Logs => Set<Logs>();
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Role> Roles => Set<Role>();
+    public DbSet<Scope> Scopes => Set<Scope>();
+    public DbSet<RoleScope> RoleScopes => Set<RoleScope>();
+    public DbSet<UserRole> UserRoles => Set<UserRole>();
+    public DbSet<UserScope> UserScopes => Set<UserScope>();
+    public DbSet<Application> Applications => Set<Application>();
+    public DbSet<ApplicationScope> ApplicationScopes => Set<ApplicationScope>();
+    public DbSet<ApplicationRedirectUri> ApplicationRedirectUris => Set<ApplicationRedirectUri>();
+    public DbSet<Token> Tokens => Set<Token>();
+    public DbSet<LogEntry> Logs => Set<LogEntry>();
 
     /// <summary>
     /// Décrit le modèle de données : clés, colonnes obligatoires, conversion des énumérations en texte et relation incident → notes.
