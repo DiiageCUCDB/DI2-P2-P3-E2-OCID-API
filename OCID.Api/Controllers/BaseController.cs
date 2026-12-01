@@ -1,4 +1,6 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
+using OCID.Application.Interfaces;
 
 namespace OCID.Api.Controllers;
 
@@ -11,12 +13,53 @@ namespace OCID.Api.Controllers;
 /// <item><description>la validation automatique du corps des requêtes (annotations <c>[Required]</c>, <c>[StringLength]</c>...) : un modèle invalide renvoie directement un <c>400 Bad Request</c> au format <c>ProblemDetails</c>, sans que l'action soit appelée ;</description></item>
 /// <item><description>l'inférence des sources de binding (<c>[FromBody]</c> pour un type complexe, <c>[FromRoute]</c> pour un paramètre présent dans la route) ;</description></item>
 /// </list>
-/// Les contrôleurs d'équipements, d'alertes, d'incidents, de notes et d'accueil en dérivent pour partager <see cref="ErreurZabbix"/>.
+/// Elle fournit aussi <see cref="LogAsync"/> et <see cref="CurrentUserId"/> aux contrôleurs dérivés.
 /// </remarks>
 [ApiController]
 public abstract class BaseController : ControllerBase
 {
-    // protected Guid CurrentUserId =>
-    //     Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)
-    //         ?? throw new InvalidOperationException("Authenticated user has no NameIdentifier claim."));
+    private readonly ILogService _logService;
+
+    protected BaseController(ILogService logService) => _logService = logService;
+
+    private ILogger Logger =>
+        HttpContext.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(GetType());
+
+    protected string? ClientIp
+    {
+        get
+        {
+            var ip = HttpContext.Connection.RemoteIpAddress;
+            if (ip is null) return null;
+            return (ip.IsIPv4MappedToIPv6 ? ip.MapToIPv4() : ip).ToString();
+        }
+    }
+
+    protected Guid? CurrentUserId =>
+        Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+
+    /// <summary>Id de l'application cliente (claim "client_id"), ou null.</summary>
+    protected Guid? CurrentApplicationId =>
+        Guid.TryParse(User.FindFirstValue("client_id"), out var id) ? id : null;
+
+    protected async Task LogAsync(
+        string eventName,
+        Guid? userId = null,
+        Guid? applicationId = null,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            await _logService.CreateAsync(
+                eventName,
+                userId ?? CurrentUserId,
+                applicationId ?? CurrentApplicationId,
+                ClientIp,
+                ct);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Failed to write audit log {Event}", eventName);
+        }
+    }
 }

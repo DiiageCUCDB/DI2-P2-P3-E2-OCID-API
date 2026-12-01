@@ -2,6 +2,12 @@
 **/obj/
 **/.vs/
 **/.idea/
+.env
+.env.*
+!.env.example
 .git/
 *.md
 **/logs/
+.idea
+logs
+.git

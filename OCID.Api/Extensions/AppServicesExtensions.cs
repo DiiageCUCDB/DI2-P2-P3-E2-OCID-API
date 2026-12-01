@@ -1,3 +1,6 @@
+using OCID.Application.Interfaces;
+using OCID.Application.Services;
+
 namespace OCID.Api.Extensions;
 
 public static class AppServicesExtensions
@@ -7,9 +10,9 @@ public static class AppServicesExtensions
     /// </summary>
     /// <param name="services">Collection de services à compléter.</param>
     /// <returns>La même collection, pour chaîner les appels.</returns>
-    public static IServiceCollection AddAppServices(this IServiceCollection services,
-        IConfiguration config)
+    public static IServiceCollection AddAppServices(this IServiceCollection services)
     {
+        services.AddScoped<ILogService, LogService>();
         return services;
     }
 }
