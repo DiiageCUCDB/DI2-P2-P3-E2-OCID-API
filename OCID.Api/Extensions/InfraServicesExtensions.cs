@@ -10,8 +10,7 @@ public static class InfraServicesExtensions
     /// </summary>
     /// <param name="services">Collection de services à compléter.</param>
     /// <returns>La même collection, pour chaîner les appels.</returns>
-    public static IServiceCollection AddInfraServices(this IServiceCollection services,
-        IConfiguration config)
+    public static IServiceCollection AddInfraServices(this IServiceCollection services)
     {
         services.AddScoped<ILogRepository, LogRepository>();
         return services;

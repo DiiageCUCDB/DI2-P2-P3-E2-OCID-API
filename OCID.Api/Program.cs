@@ -51,9 +51,9 @@ try
     });
 
     // Extensions
-    builder.Services.AddDatabase(builder.Configuration, builder.Environment);
-    builder.Services.AddInfraServices(builder.Configuration);
-    builder.Services.AddAppServices(builder.Configuration);
+    builder.Services.AddDatabase(builder.Configuration);
+    builder.Services.AddInfraServices();
+    builder.Services.AddAppServices();
     builder.Services.AddHealthChecks();
 
     var app = builder.Build();
