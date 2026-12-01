@@ -7,7 +7,8 @@ on:
   push:
     tags:
       - 'v*'
-
+  workflow_dispatch:
+  
 permissions:
   contents: read
 
@@ -103,8 +104,10 @@ jobs:
           APP_URL: ${{ steps.deploy.outputs.app-url }}
         run: |
           if [ -z "${APP_URL}" ]; then
-            echo "::warning::The deploy action returned no app-url, skipping the smoke test."
-            exit 0
+            HOST=$(az functionapp list \
+              --query "[?name=='${AZURE_FUNCTIONAPP_NAME}'].defaultHostName | [0]" -o tsv)
+            APP_URL="https://${HOST}"
           fi
+          echo "Smoke test sur ${APP_URL%/}/health"
           # A cold start plus the EF Core migrations at startup can take a while
           curl -fsS --retry 10 --retry-delay 15 --retry-all-errors --max-time 60 "${APP_URL%/}/health"
