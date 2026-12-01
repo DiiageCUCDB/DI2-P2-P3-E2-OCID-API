@@ -31,3 +31,16 @@ jobs:
       - run: dotnet restore OCID.slnx
       - run: dotnet build OCID.slnx -c Release --no-restore
       - run: dotnet test OCID.slnx -c Release --no-build
+      
+  gitleaks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # tout l'historique, pas seulement le dernier commit
+
+      - name: Scan des secrets (gitleaks)
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz | tar xz gitleaks
+          ./gitleaks git --redact --verbose
