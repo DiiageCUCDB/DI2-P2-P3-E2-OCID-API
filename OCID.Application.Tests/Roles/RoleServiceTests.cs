@@ -3,7 +3,7 @@ using OCID.Application.Services;
 using OCID.Application.Tests.Fakes;
 using OCID.Domain.Dto;
 using OCID.Domain.Dto.Role;
-using OCID.Infrastructure.Interfaces;
+using OCID.Infrastructure.Exceptions;
 
 namespace OCID.Application.Tests.Roles;
 
@@ -191,7 +191,7 @@ public class RoleServiceTests
     [Fact]
     public async Task Create_ReturnsConflict_WhenRepositoryReportsNameUniqueConstraintRace()
     {
-        _repo.AddException = new RoleNameConflictException(new Exception());
+        _repo.AddException = new ConflictException("A role named 'admin' already exists.");
 
         var result = await _service.CreateAsync(new SaveRoleRequest { Name = "admin" });
 
@@ -276,7 +276,7 @@ public class RoleServiceTests
     public async Task Update_ReturnsConflict_WhenRepositoryReportsNameUniqueConstraintRace()
     {
         var role = _repo.AddRole("support");
-        _repo.UpdateException = new RoleNameConflictException(new Exception());
+        _repo.UpdateException = new ConflictException("A role named 'admin' already exists.");
 
         var result = await _service.UpdateAsync(role.Id, new SaveRoleRequest { Name = "admin" });
 
