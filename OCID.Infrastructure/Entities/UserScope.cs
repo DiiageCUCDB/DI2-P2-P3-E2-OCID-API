@@ -19,5 +19,5 @@ public class UserScope
     public User? GrantedBy { get; set; }
 
     public DateTimeOffset GrantedAt { get; set; } = DateTimeOffset.UtcNow;
-    public DateTimeOffset? ExpiresAt { get; set; }
+    public DateTimeOffset? DeactivatedAt { get; set; }
 }

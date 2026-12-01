@@ -163,7 +163,7 @@ public static class DbInitializer
                 {
                     Scope = scopes[faker.PickRandom("users:read", "logs:read", "apps:read")],
                     GrantedById = overlord?.Id,
-                    ExpiresAt = faker.Random.Bool(0.5f) ? Utc(faker.Date.Future(1)) : null,
+                    DeactivatedAt = faker.Random.Bool(0.5f) ? Utc(faker.Date.Future(1)) : null,
                 });
             }
         }
