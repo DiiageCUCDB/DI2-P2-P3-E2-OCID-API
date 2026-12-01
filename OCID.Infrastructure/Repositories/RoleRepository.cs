@@ -1,13 +1,15 @@
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using OCID.Infrastructure.Data;
 using OCID.Infrastructure.Entities;
+using OCID.Infrastructure.Exceptions;
 using OCID.Infrastructure.Interfaces;
 
 namespace OCID.Infrastructure.Repositories;
 
 public class RoleRepository : IRoleRepository
 {
+    private const int MaxUpdateAttempts = 3;
+
     private readonly AppDbContext _db;
 
     public RoleRepository(AppDbContext db) => _db = db;
@@ -58,49 +60,72 @@ public class RoleRepository : IRoleRepository
         {
             await _db.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException exception) when (IsRoleNameUniqueConstraintViolation(exception))
+        catch (DbUpdateException exception)
         {
-            throw new RoleNameConflictException(exception);
+            _db.ChangeTracker.Clear();
+
+            // L'index unique IX_Roles_Name a refusé l'insertion : le nom a été pris entre la vérification
+            // du service et l'écriture.
+            if (await NameExistsAsync(role.Name, null, ct))
+                throw new ConflictException($"A role named '{role.Name}' already exists.", exception);
+
+            throw;
         }
 
         return await LoadWithScopes(role.Id).FirstAsync(ct);
     }
 
+    /// <summary>
+    /// Remplace nom, description et scopes. Pas de verrou SQL : la colonne <c>RowVersion</c> ([Timestamp]) fait
+    /// échouer l'écriture si le rôle a changé depuis sa lecture, et on relit puis on réapplique (PUT = remplacement
+    /// complet, la dernière écriture gagne). Le nom reste protégé par l'index unique <c>IX_Roles_Name</c>.
+    /// </summary>
     public async Task<Role?> UpdateAsync(
         Guid id, string name, string? description, IReadOnlyCollection<Guid> scopeIds, CancellationToken ct = default)
     {
-        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
-        var roles = await _db.Roles
-            .FromSqlInterpolated($"SELECT * FROM [Roles] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = {id}")
-            .ToListAsync(ct);
-        var role = roles.SingleOrDefault();
-        if (role is null) return null;
-
-        await _db.Entry(role).Collection(r => r.RoleScopes).LoadAsync(ct);
-
-        role.Name = name;
-        role.Description = description;
-
-        // Remplacement de l'ensemble : on retire les liens en trop et on ajoute les manquants.
-        var toRemove = role.RoleScopes.Where(rs => !scopeIds.Contains(rs.ScopeId)).ToList();
-        foreach (var link in toRemove) role.RoleScopes.Remove(link);
-
-        var existing = role.RoleScopes.Select(rs => rs.ScopeId).ToHashSet();
-        foreach (var scopeId in scopeIds.Where(s => !existing.Contains(s)))
-            role.RoleScopes.Add(new RoleScope { RoleId = role.Id, ScopeId = scopeId });
-
-        try
+        for (var attempt = 1; ; attempt++)
         {
-            await _db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateException exception) when (IsRoleNameUniqueConstraintViolation(exception))
-        {
-            throw new RoleNameConflictException(exception);
-        }
+            var role = await _db.Roles
+                .Include(r => r.RoleScopes)
+                .FirstOrDefaultAsync(r => r.Id == id, ct);
+            if (role is null) return null;
 
-        var updated = await LoadWithScopes(id).FirstAsync(ct);
-        await transaction.CommitAsync(ct);
-        return updated;
+            role.Name = name;
+            role.Description = description;
+
+            // Force un UPDATE de la ligne Roles même si seuls les scopes changent : c'est lui qui porte le
+            // contrôle de RowVersion (WHERE RowVersion = valeur lue) et qui incrémente la version.
+            _db.Entry(role).Property(r => r.Name).IsModified = true;
+
+            // Remplacement de l'ensemble : on retire les liens en trop et on ajoute les manquants.
+            var toRemove = role.RoleScopes.Where(rs => !scopeIds.Contains(rs.ScopeId)).ToList();
+            foreach (var link in toRemove) role.RoleScopes.Remove(link);
+
+            var existing = role.RoleScopes.Select(rs => rs.ScopeId).ToHashSet();
+            foreach (var scopeId in scopeIds.Where(s => !existing.Contains(s)))
+                role.RoleScopes.Add(new RoleScope { RoleId = role.Id, ScopeId = scopeId });
+
+            try
+            {
+                await _db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException exception)
+            {
+                _db.ChangeTracker.Clear();
+
+                // Nom pris par un autre rôle entre la vérification du service et l'écriture (IX_Roles_Name).
+                if (await NameExistsAsync(name, id, ct))
+                    throw new ConflictException($"A role named '{name}' already exists.", exception);
+
+                // Sinon : modification concurrente (RowVersion) ou lien de scope déjà inséré par une autre
+                // requête. On repart d'un état propre ; après MaxUpdateAttempts échecs on laisse remonter.
+                if (attempt >= MaxUpdateAttempts) throw;
+                continue;
+            }
+
+            _db.ChangeTracker.Clear();
+            return await LoadWithScopes(id).FirstAsync(ct);
+        }
     }
 
     public async Task<bool> DeleteAsync(Guid id, CancellationToken ct = default)
@@ -119,16 +144,4 @@ public class RoleRepository : IRoleRepository
             .AsNoTracking()
             .Include(r => r.RoleScopes).ThenInclude(rs => rs.Scope)
             .Where(r => r.Id == id);
-
-    private static bool IsRoleNameUniqueConstraintViolation(DbUpdateException exception)
-    {
-        for (Exception? current = exception; current is not null; current = current.InnerException)
-        {
-            if (current is SqlException { Number: 2601 or 2627 } sqlException &&
-                sqlException.Message.Contains("IX_Roles_Name", StringComparison.Ordinal))
-                return true;
-        }
-
-        return false;
-    }
 }

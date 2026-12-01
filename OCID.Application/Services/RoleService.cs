@@ -3,6 +3,7 @@ using OCID.Application.Interfaces;
 using OCID.Domain.Dto;
 using OCID.Domain.Dto.Role;
 using OCID.Infrastructure.Entities;
+using OCID.Infrastructure.Exceptions;
 using OCID.Infrastructure.Interfaces;
 
 namespace OCID.Application.Services;
@@ -49,9 +50,9 @@ public class RoleService : IRoleService
 
             return ServiceResult<RoleDto>.Created(ToDto(created));
         }
-        catch (RoleNameConflictException)
+        catch (ConflictException exception)
         {
-            return ServiceResult<RoleDto>.Conflict($"A role named '{name}' already exists.");
+            return ServiceResult<RoleDto>.Conflict(exception.Message);
         }
     }
 
@@ -75,9 +76,9 @@ public class RoleService : IRoleService
         {
             updated = await _roleRepository.UpdateAsync(id, name, description, scopeIds, cancellationToken);
         }
-        catch (RoleNameConflictException)
+        catch (ConflictException exception)
         {
-            return ServiceResult<RoleDto>.Conflict($"A role named '{name}' already exists.");
+            return ServiceResult<RoleDto>.Conflict(exception.Message);
         }
 
         // Supprimé entre-temps par une autre requête.
