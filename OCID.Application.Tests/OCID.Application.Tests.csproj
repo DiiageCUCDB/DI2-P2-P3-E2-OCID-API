@@ -21,6 +21,7 @@
   <ItemGroup>
     <ProjectReference Include="..\OCID.Domain\OCID.Domain.csproj" />
     <ProjectReference Include="..\OCID.Application\OCID.Application.csproj" />
+    <ProjectReference Include="..\OCID.Infrastructure.Tests\OCID.Infrastructure.Tests.csproj" />
     <ProjectReference Include="..\OCID.Infrastructure\OCID.Infrastructure.csproj" />
   </ItemGroup>
 

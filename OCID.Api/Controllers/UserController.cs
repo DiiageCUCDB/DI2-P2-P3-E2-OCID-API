@@ -28,7 +28,7 @@ namespace OCID.Api.Controllers
         /// <returns>A paginated list of users</returns>
         [HttpQuery]
         [ProducesResponseType(typeof(Paged<UserDto>), StatusCodes.Status200OK)]
-        public async Task<ActionResult<Paged<UserDto>>> GetAllAsync([FromQuery] PageQuery query, CancellationToken cancellationToken)
+        public async Task<ActionResult<Paged<UserDto>>> GetAllAsync([FromQuery] PageQuery query, CancellationToken cancellationToken = default)
         {
             var result = await _userService.GetAllAsync(query, cancellationToken);
             var response = new Paged<UserDto>(result.Items.Select(MapToDto).ToList(), result.Total, result.Skip, result.Take);
@@ -44,7 +44,7 @@ namespace OCID.Api.Controllers
         [HttpGet("{id:guid}")]
         [ProducesResponseType(typeof(UserDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
-        public async Task<ActionResult<UserDto>> GetByIdAsync(Guid id, CancellationToken cancellationToken)
+        public async Task<ActionResult<UserDto>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
         {
             var user = await _userService.GetByIdAsync(id, cancellationToken);
             if (user is null)return NotFound();
@@ -60,7 +60,7 @@ namespace OCID.Api.Controllers
         [HttpPost]
         [ProducesResponseType(typeof(UserDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status409Conflict)]
-        public async Task<ActionResult<UserDto>> CreateAsync([FromBody] CreateUserRequest request, CancellationToken cancellationToken)
+        public async Task<ActionResult<UserDto>> CreateAsync([FromBody] CreateUserRequest request, CancellationToken cancellationToken = default)
         {
             var user = new User
             {
@@ -85,7 +85,7 @@ namespace OCID.Api.Controllers
         [HttpPut("{id:guid}")]
         [ProducesResponseType(typeof(UserDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
-        public async Task<ActionResult<UserDto>> UpdateAsync(Guid id, [FromBody] UpdateUserRequest request,CancellationToken cancellationToken)
+        public async Task<ActionResult<UserDto>> UpdateAsync(Guid id, [FromBody] UpdateUserRequest request,CancellationToken cancellationToken = default)
         {
             var user = await _userService.GetByIdAsync(id, cancellationToken);
             if (user is null) return NotFound();
@@ -107,7 +107,7 @@ namespace OCID.Api.Controllers
         [HttpDelete("{id:guid}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
-        public async Task<IActionResult> RemoveAsync(Guid id, CancellationToken cancellationToken)
+        public async Task<IActionResult> RemoveAsync(Guid id, CancellationToken cancellationToken = default)
         {
             var user = await _userService.GetByIdAsync(id, cancellationToken);
             if (user is null) return NotFound();

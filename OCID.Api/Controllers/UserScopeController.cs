@@ -25,7 +25,7 @@ namespace OCID.Api.Controllers
         /// <returns>A paginated list of user scopes</returns>
         [HttpQuery]
         [ProducesResponseType(typeof(Paged<UserScopeDto>), StatusCodes.Status200OK)]
-        public async Task<ActionResult<Paged<UserScopeDto>>> GetAllAsync([FromQuery] PageQuery query, CancellationToken cancellationToken)
+        public async Task<ActionResult<Paged<UserScopeDto>>> GetAllAsync([FromQuery] PageQuery query, CancellationToken cancellationToken = default)
         {
             var result = await _userScopeService.GetAllAsync(query, cancellationToken);
             var response = new Paged<UserScopeDto>(result.Items.Select(MapToDto).ToList(), result.Total, result.Skip, result.Take);
@@ -41,7 +41,7 @@ namespace OCID.Api.Controllers
         /// <returns>A paginated list of user scopes</returns>
         [HttpQuery("user/{userId:guid}")]
         [ProducesResponseType(typeof(Paged<UserScopeDto>), StatusCodes.Status200OK)]
-        public async Task<ActionResult<Paged<UserScopeDto>>> GetByUserIdAsync(Guid userId, [FromQuery] PageQuery query, CancellationToken cancellationToken)
+        public async Task<ActionResult<Paged<UserScopeDto>>> GetByUserIdAsync(Guid userId, [FromQuery] PageQuery query, CancellationToken cancellationToken = default)
         {
             var result = await _userScopeService.GetByUserIdAsync(userId, query, cancellationToken);
             var response = new Paged<UserScopeDto>(result.Items.Select(MapToDto).ToList(), result.Total, result.Skip, result.Take);
@@ -57,7 +57,7 @@ namespace OCID.Api.Controllers
         /// <returns>A paginated list of user scopes</returns>
         [HttpQuery("scope/{scopeId:guid}")]
         [ProducesResponseType(typeof(Paged<UserScopeDto>), StatusCodes.Status200OK)]
-        public async Task<ActionResult<Paged<UserScopeDto>>> GetByScopeIdAsync(Guid scopeId, [FromQuery] PageQuery query, CancellationToken cancellationToken)
+        public async Task<ActionResult<Paged<UserScopeDto>>> GetByScopeIdAsync(Guid scopeId, [FromQuery] PageQuery query, CancellationToken cancellationToken = default)
         {
             var result = await _userScopeService.GetByScopeIdAsync(scopeId, query, cancellationToken);
             var response = new Paged<UserScopeDto>( result.Items.Select(MapToDto).ToList(), result.Total, result.Skip, result.Take);
@@ -73,7 +73,7 @@ namespace OCID.Api.Controllers
         [HttpPost]
         [ProducesResponseType(typeof(UserScopeDto), StatusCodes.Status201Created)]
         [ProducesResponseType(StatusCodes.Status409Conflict)]
-        public async Task<ActionResult<UserScopeDto>> CreateAsync([FromBody] CreateUserScopeRequest request, CancellationToken cancellationToken)
+        public async Task<ActionResult<UserScopeDto>> CreateAsync([FromBody] CreateUserScopeRequest request, CancellationToken cancellationToken = default)
         {
             var existing = await _userScopeService.GetByUserIdAsync(
                 request.UserId,
@@ -107,7 +107,7 @@ namespace OCID.Api.Controllers
         [HttpPut("{userId:guid}/{scopeId:guid}")]
         [ProducesResponseType(typeof(UserScopeDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
-        public async Task<ActionResult<UserScopeDto>> UpdateAsync(Guid userId, Guid scopeId, [FromBody] UpdateUserScopeRequest request, CancellationToken cancellationToken)
+        public async Task<ActionResult<UserScopeDto>> UpdateAsync(Guid userId, Guid scopeId, [FromBody] UpdateUserScopeRequest request, CancellationToken cancellationToken = default)
         {
             var result = await _userScopeService.GetByUserIdAsync(
                 userId,
@@ -135,7 +135,7 @@ namespace OCID.Api.Controllers
         [HttpDelete("{userId:guid}/{scopeId:guid}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
-        public async Task<IActionResult> RemoveAsync(Guid userId, Guid scopeId, CancellationToken cancellationToken)
+        public async Task<IActionResult> RemoveAsync(Guid userId, Guid scopeId, CancellationToken cancellationToken = default)
         {
             var result = await _userScopeService.GetByUserIdAsync(
                 userId,
