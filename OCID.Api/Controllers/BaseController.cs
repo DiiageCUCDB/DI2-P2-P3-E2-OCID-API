@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
+using OCID.Application.Common;
 using OCID.Application.Interfaces;
 
 namespace OCID.Api.Controllers;
@@ -61,5 +62,20 @@ public abstract class BaseController : ControllerBase
         {
             Logger.LogError(ex, "Failed to write audit log {Event}", eventName);
         }
+    }
+
+    protected ActionResult<T> ToActionResult<T>(ServiceResult<T> result) =>
+        result.IsSuccess ? Ok(result.Value) : ToProblem(result);
+
+    protected ObjectResult ToProblem(ServiceResult result)
+    {
+        var status = result.Status switch
+        {
+            ResultStatus.NotFound => StatusCodes.Status404NotFound,
+            ResultStatus.Conflict => StatusCodes.Status409Conflict,
+            _ => StatusCodes.Status400BadRequest,
+        };
+
+        return Problem(detail: result.Error, statusCode: status);
     }
 }

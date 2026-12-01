@@ -11,11 +11,14 @@ public sealed record PageQuery
     public const int DefaultTake = 20;
     public const int MaxTake = 100;
 
-    public PageQuery(string? q = null, int? skip = null, int? take = null)
+    // Les types des paramètres doivent correspondre à ceux des propriétés (int, pas int?) : sinon System.Text.Json
+    // refuse d'utiliser ce constructeur et la désérialisation du corps d'une requête QUERY échoue (500).
+    // Un champ absent du JSON prend la valeur par défaut du paramètre.
+    public PageQuery(string? q = null, int skip = 0, int take = DefaultTake)
     {
         Q = q;
-        Skip = Math.Max(0, skip ?? 0);
-        Take = take is null ? DefaultTake : Math.Clamp(take.Value, 1, MaxTake);
+        Skip = Math.Max(0, skip);
+        Take = Math.Clamp(take, 1, MaxTake);
     }
 
     public string? Q { get; init; }
