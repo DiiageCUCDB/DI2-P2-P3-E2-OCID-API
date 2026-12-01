@@ -13,6 +13,7 @@ public static class InfraServicesExtensions
     public static IServiceCollection AddInfraServices(this IServiceCollection services)
     {
         services.AddScoped<ILogRepository, LogRepository>();
+        services.AddScoped<IRoleRepository, RoleRepository>();
         return services;
     }
 }

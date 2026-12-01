@@ -4,3 +4,51 @@ GET {{OCID.Api_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###
+
+### Roles : filtrer avec le verbe QUERY (corps facultatif, tous les champs sont facultatifs)
+QUERY {{OCID.Api_HostAddress}}/api/roles
+Content-Type: application/json
+Accept: application/json
+
+{
+  "q": "adm",
+  "skip": 0,
+  "take": 20
+}
+
+###
+
+### Roles : lire un rôle
+GET {{OCID.Api_HostAddress}}/api/roles/{{roleId}}
+Accept: application/json
+
+###
+
+### Roles : créer un rôle (les scopes sont désignés par leur nom)
+POST {{OCID.Api_HostAddress}}/api/roles
+Content-Type: application/json
+
+{
+  "name": "editor",
+  "description": "Peut modifier le contenu",
+  "scopes": ["openid", "profile", "users:read"]
+}
+
+###
+
+### Roles : remplacer un rôle (nom, description et scopes)
+PUT {{OCID.Api_HostAddress}}/api/roles/{{roleId}}
+Content-Type: application/json
+
+{
+  "name": "editor",
+  "description": "Description mise à jour",
+  "scopes": ["openid"]
+}
+
+###
+
+### Roles : supprimer un rôle (409 s'il est encore attribué à des utilisateurs)
+DELETE {{OCID.Api_HostAddress}}/api/roles/{{roleId}}
+
+###
