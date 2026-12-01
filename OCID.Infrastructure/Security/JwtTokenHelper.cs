@@ -47,10 +47,13 @@ public static class JwtTokenHelper
                 tokenClaims.Add("name", payload.CommonClaims.Name);
             if (payload.CommonClaims.Email is not null)
                 tokenClaims.Add("email", payload.CommonClaims.Email);
-            if (payload.CommonClaims.Roles is not null)
-                tokenClaims.Add("role", payload.CommonClaims.Roles);
-            if (payload.CommonClaims.Scope is not null)
-                tokenClaims.Add("scope", payload.CommonClaims.Scope);
+            if (payload.CommonClaims.Scopes is { Count: > 0 } scopes)
+            {
+                if (scopes.Any(scope => string.IsNullOrWhiteSpace(scope) || scope.Any(char.IsWhiteSpace)))
+                    throw new ArgumentException("Scopes must be non-empty values without whitespace.", nameof(payload));
+
+                tokenClaims.Add("scope", string.Join(' ', scopes));
+            }
         }
 
         var header = Base64UrlEncode(JsonSerializer.SerializeToUtf8Bytes(new { alg = "HS256", typ = "JWT" }));

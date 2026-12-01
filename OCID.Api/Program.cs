@@ -28,6 +28,7 @@ try
                 new System.Text.Json.Serialization.JsonStringEnumConverter(System.Text.Json.JsonNamingPolicy
                     .SnakeCaseUpper));
         });
+    builder.Services.AddJwtAuthentication(builder.Configuration);
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddOpenApi();
     builder.Services.AddSwaggerGen(options =>

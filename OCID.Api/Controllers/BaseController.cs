@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using OCID.Application.Interfaces;
 
@@ -16,6 +17,7 @@ namespace OCID.Api.Controllers;
 /// Elle fournit aussi <see cref="LogAsync"/> et <see cref="CurrentUserId"/> aux contrôleurs dérivés.
 /// </remarks>
 [ApiController]
+[Authorize]
 public abstract class BaseController : ControllerBase
 {
     private readonly ILogService _logService;

@@ -19,7 +19,7 @@ public class JwtTokenHelperTests
             "test-client",
             "user-123",
             expiresAt,
-            new JwtCommonClaimsDto("Jane Doe", "jane@example.test", ["admin", "reader"], "read write"));
+            new JwtCommonClaimsDto("Jane Doe", "jane@example.test", ["users:read", "users:write"]));
 
         var token = JwtTokenHelper.CreateToken(payload, Secret);
         var parts = token.Split('.');
@@ -36,15 +36,13 @@ public class JwtTokenHelperTests
         Assert.Equal("user-123", claims.RootElement.GetProperty("sub").GetString());
         Assert.Equal("Jane Doe", claims.RootElement.GetProperty("name").GetString());
         Assert.Equal("jane@example.test", claims.RootElement.GetProperty("email").GetString());
-        Assert.Equal("admin", claims.RootElement.GetProperty("role")[0].GetString());
-        Assert.Equal("reader", claims.RootElement.GetProperty("role")[1].GetString());
-        Assert.Equal("read write", claims.RootElement.GetProperty("scope").GetString());
+        Assert.Equal("users:read users:write", claims.RootElement.GetProperty("scope").GetString());
         Assert.Equal(expiresAt.ToUnixTimeSeconds(), claims.RootElement.GetProperty("exp").GetInt64());
         Assert.True(claims.RootElement.GetProperty("iat").GetInt64() > 0);
         Assert.False(string.IsNullOrWhiteSpace(claims.RootElement.GetProperty("jti").GetString()));
         Assert.True(new HashSet<string>
         {
-            "iss", "aud", "sub", "iat", "exp", "jti", "name", "email", "role", "scope"
+            "iss", "aud", "sub", "iat", "exp", "jti", "name", "email", "scope"
         }.SetEquals(claims.RootElement.EnumerateObject().Select(claim => claim.Name)));
 
         var signingInput = $"{parts[0]}.{parts[1]}";
