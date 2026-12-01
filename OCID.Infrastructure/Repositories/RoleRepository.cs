@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using OCID.Infrastructure.Data;
 using OCID.Infrastructure.Entities;
@@ -53,7 +54,14 @@ public class RoleRepository : IRoleRepository
     {
         role.RoleScopes = scopeIds.Select(scopeId => new RoleScope { RoleId = role.Id, ScopeId = scopeId }).ToList();
         _db.Roles.Add(role);
-        await _db.SaveChangesAsync(ct);
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException exception) when (IsRoleNameUniqueConstraintViolation(exception))
+        {
+            throw new RoleNameConflictException(exception);
+        }
 
         return await LoadWithScopes(role.Id).FirstAsync(ct);
     }
@@ -61,8 +69,14 @@ public class RoleRepository : IRoleRepository
     public async Task<Role?> UpdateAsync(
         Guid id, string name, string? description, IReadOnlyCollection<Guid> scopeIds, CancellationToken ct = default)
     {
-        var role = await _db.Roles.Include(r => r.RoleScopes).FirstOrDefaultAsync(r => r.Id == id, ct);
+        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+        var roles = await _db.Roles
+            .FromSqlInterpolated($"SELECT * FROM [Roles] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = {id}")
+            .ToListAsync(ct);
+        var role = roles.SingleOrDefault();
         if (role is null) return null;
+
+        await _db.Entry(role).Collection(r => r.RoleScopes).LoadAsync(ct);
 
         role.Name = name;
         role.Description = description;
@@ -75,9 +89,18 @@ public class RoleRepository : IRoleRepository
         foreach (var scopeId in scopeIds.Where(s => !existing.Contains(s)))
             role.RoleScopes.Add(new RoleScope { RoleId = role.Id, ScopeId = scopeId });
 
-        await _db.SaveChangesAsync(ct);
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException exception) when (IsRoleNameUniqueConstraintViolation(exception))
+        {
+            throw new RoleNameConflictException(exception);
+        }
 
-        return await LoadWithScopes(id).FirstAsync(ct);
+        var updated = await LoadWithScopes(id).FirstAsync(ct);
+        await transaction.CommitAsync(ct);
+        return updated;
     }
 
     public async Task<bool> DeleteAsync(Guid id, CancellationToken ct = default)
@@ -96,4 +119,16 @@ public class RoleRepository : IRoleRepository
             .AsNoTracking()
             .Include(r => r.RoleScopes).ThenInclude(rs => rs.Scope)
             .Where(r => r.Id == id);
+
+    private static bool IsRoleNameUniqueConstraintViolation(DbUpdateException exception)
+    {
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is SqlException { Number: 2601 or 2627 } sqlException &&
+                sqlException.Message.Contains("IX_Roles_Name", StringComparison.Ordinal))
+                return true;
+        }
+
+        return false;
+    }
 }

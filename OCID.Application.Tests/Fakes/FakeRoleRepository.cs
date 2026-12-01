@@ -13,6 +13,8 @@ internal sealed class FakeRoleRepository : IRoleRepository
     public string? LastSearch { get; private set; }
     public int LastSkip { get; private set; }
     public int LastTake { get; private set; }
+    public Exception? AddException { get; set; }
+    public Exception? UpdateException { get; set; }
 
     public Scope AddScope(string name)
     {
@@ -62,6 +64,8 @@ internal sealed class FakeRoleRepository : IRoleRepository
 
     public Task<Role> AddAsync(Role role, IReadOnlyCollection<Guid> scopeIds, CancellationToken cancellationToken = default)
     {
+        if (AddException is not null) throw AddException;
+
         role.RoleScopes = LinkScopes(role.Id, scopeIds);
         Roles.Add(role);
         return Task.FromResult(role);
@@ -71,6 +75,8 @@ internal sealed class FakeRoleRepository : IRoleRepository
         Guid id, string name, string? description, IReadOnlyCollection<Guid> scopeIds,
         CancellationToken cancellationToken = default)
     {
+        if (UpdateException is not null) throw UpdateException;
+
         var role = Roles.FirstOrDefault(r => r.Id == id);
         if (role is null) return Task.FromResult<Role?>(null);
 

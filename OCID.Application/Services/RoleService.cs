@@ -42,10 +42,17 @@ public class RoleService : IRoleService
         var (scopeIds, scopeError) = await ResolveScopesAsync(request.Scopes, cancellationToken);
         if (scopeError is not null) return ServiceResult<RoleDto>.Invalid(scopeError);
 
-        var created = await _roleRepository.AddAsync(
-            new Role { Name = name, Description = description }, scopeIds, cancellationToken);
+        try
+        {
+            var created = await _roleRepository.AddAsync(
+                new Role { Name = name, Description = description }, scopeIds, cancellationToken);
 
-        return ServiceResult<RoleDto>.Created(ToDto(created));
+            return ServiceResult<RoleDto>.Created(ToDto(created));
+        }
+        catch (RoleNameConflictException)
+        {
+            return ServiceResult<RoleDto>.Conflict($"A role named '{name}' already exists.");
+        }
     }
 
     public async Task<ServiceResult<RoleDto>> UpdateAsync(
@@ -63,7 +70,15 @@ public class RoleService : IRoleService
         var (scopeIds, scopeError) = await ResolveScopesAsync(request.Scopes, cancellationToken);
         if (scopeError is not null) return ServiceResult<RoleDto>.Invalid(scopeError);
 
-        var updated = await _roleRepository.UpdateAsync(id, name, description, scopeIds, cancellationToken);
+        Role? updated;
+        try
+        {
+            updated = await _roleRepository.UpdateAsync(id, name, description, scopeIds, cancellationToken);
+        }
+        catch (RoleNameConflictException)
+        {
+            return ServiceResult<RoleDto>.Conflict($"A role named '{name}' already exists.");
+        }
 
         // Supprimé entre-temps par une autre requête.
         return updated is null
