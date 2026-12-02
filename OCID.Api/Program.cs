@@ -21,6 +21,22 @@ try
 
     var builder = WebApplication.CreateBuilder(args);
 
+    // CORS : origines autorisées lues depuis la configuration (séparées par des virgules),
+    // ex. Cors__AllowedOrigins=http://localhost:3000,http://localhost:5173
+    const string CorsPolicyName = "Frontend";
+    var allowedOrigins = (builder.Configuration["Cors:AllowedOrigins"]
+                          ?? "http://localhost:3000,http://localhost:5173")
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    builder.Services.AddCors(options =>
+    {
+        options.AddPolicy(CorsPolicyName, policy =>
+            policy.WithOrigins(allowedOrigins)
+                .AllowAnyHeader()
+                .AllowAnyMethod());
+        // .AllowCredentials() uniquement si le front envoie des cookies / credentials
+    });
+
     builder.Services.AddControllers()
         .AddJsonOptions(options =>
         {
@@ -91,6 +107,11 @@ try
     app.MapHealthChecks("/health");
 
     app.UseHttpsRedirection();
+
+    // Après le routage (implicite) et AVANT l'authentification/autorisation :
+    // c'est ce middleware qui répond aux requêtes préflight OPTIONS.
+    app.UseCors(CorsPolicyName);
+
     app.UseAuthentication();
     app.UseAuthorization();
     app.MapControllers();
@@ -111,11 +132,12 @@ catch (Exception ex)
 /// <para>Configuration du pipeline, dans l'ordre :</para>
 /// <list type="number">
 /// <item><description>Chargement du fichier <c>.env</c> (DotNetEnv) dans tous les environnements, avant la création du builder ; les variables déjà définies sur l'hôte restent prioritaires. Un <c>.env</c> absent est ignoré.</description></item>
+/// <item><description>Politique CORS <c>Frontend</c> : origines autorisées lues dans <c>Cors:AllowedOrigins</c> (liste séparée par des virgules, <c>localhost:3000</c> et <c>localhost:5173</c> par défaut).</description></item>
 /// <item><description>Contrôleurs avec sérialisation JSON des énumérations en majuscules snake_case (<c>HOST</c>, <c>CRITICAL</c>...).</description></item>
 /// <item><description>OpenAPI et Scalar (<c>/scalar/v1</c>), exposés hors production uniquement ; la racine <c>/</c> redirige vers Scalar.</description></item>
 /// <item><description>Base de données (<see cref="OCID.Api.Extensions.DatabaseExtensions"/>) et services applicatifs (<see cref="OCID.Api.Extensions.AppServicesExtensions"/>).</description></item>
 /// <item><description>Migrations EF Core appliquées au démarrage, puis insertion idempotente des scopes, rôles, de l'overlord (<c>Seed:OverlordEmail</c> / <c>Seed:OverlordPassword</c>) et de l'application configurée (<c>Seed:Application</c>) ; données factices avec l'argument <c>--seed</c>.</description></item>
-/// <item><description>Sonde de santé sur <c>/health</c>, redirection HTTPS, authentification et autorisation, puis routage des contrôleurs.</description></item>
+/// <item><description>Sonde de santé sur <c>/health</c>, redirection HTTPS, CORS, authentification et autorisation, puis routage des contrôleurs.</description></item>
 /// </list>
 /// Toute exception levée au démarrage est écrite sur la console avant d'être relancée.
 /// </remarks>
