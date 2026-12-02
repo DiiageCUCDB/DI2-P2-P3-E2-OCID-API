@@ -86,7 +86,7 @@ namespace OCID.Api.Tests
 
             var result = await _controller.CreateAsync(request);
 
-            Assert.IsType<CreatedAtActionResult>(result.Result);
+            Assert.IsType<CreatedAtRouteResult>(result.Result);
             Assert.Contains("User.Created", _logService.Events);
         }
 
