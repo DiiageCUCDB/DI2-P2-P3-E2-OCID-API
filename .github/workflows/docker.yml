@@ -19,6 +19,9 @@ permissions:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
+    outputs:
+      released: ${{ steps.semantic.outputs.new_release_published }}
+      version: ${{ steps.semantic.outputs.new_release_version }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -51,7 +54,12 @@ jobs:
             if [[ "$VERSION" == *-* ]]; then
               echo "tags=${IMAGE}:${VERSION}" >> "$GITHUB_OUTPUT"
             else
-              echo "tags=${IMAGE}:${VERSION}"$'\n'"${IMAGE}:latest" >> "$GITHUB_OUTPUT"
+              {
+                echo "tags<<EOF"
+                echo "${IMAGE}:${VERSION}"
+                echo "${IMAGE}:latest"
+                echo "EOF"
+              } >> "$GITHUB_OUTPUT"
             fi
           else
             echo "No release-worthy commits, skipping image build."
@@ -82,3 +90,15 @@ jobs:
             VERSION=${{ steps.tags.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # ---- Deploy API on every new release ----
+  deploy-azure-functions:
+    needs: build-and-push
+    if: needs.build-and-push.outputs.released == 'true'
+    permissions:
+      id-token: write # OIDC login to Azure
+      contents: read
+    uses: ./.github/workflows/deploy-azure-functions.yml
+    with:
+      ref: v${{ needs.build-and-push.outputs.version }}
+    secrets: inherit

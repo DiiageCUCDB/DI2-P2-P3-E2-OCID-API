@@ -1,12 +1,22 @@
 name: Deploy to Azure Functions (Flex Consumption)
 
-# Deploys the API to an Azure Functions Flex Consumption app on every new
-# release tag (v1.2.3). The ASP.NET Core app runs as a Functions *custom handler*,
+# Deploys the API to an Azure Functions Flex Consumption app.
+# Called by the release workflow after a new version is published, can also be
+# started manually, or by a v* tag pushed with a personal credential.
+# The ASP.NET Core app runs as a Functions *custom handler*,
 # see deploy/azure-functions/README.md for the one-time Azure setup.
 on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: Git ref (tag) to deploy
+        type: string
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -31,6 +41,7 @@ jobs:
       contents: read
     env:
       AZURE_FUNCTIONAPP_NAME: ${{ vars.AZURE_FUNCTIONAPP_NAME }}
+      INPUT_REF: ${{ inputs.ref }}
     steps:
       - name: Check configuration
         run: |
@@ -42,12 +53,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.ref || github.ref }}
           fetch-depth: 0
 
       - name: Resolve version
         id: version
         run: |
-          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+          if [ -n "${INPUT_REF}" ]; then
+            echo "value=${INPUT_REF#v}" >> "$GITHUB_OUTPUT"
+          elif [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
           else
             echo "value=0.0.0-manual" >> "$GITHUB_OUTPUT"
