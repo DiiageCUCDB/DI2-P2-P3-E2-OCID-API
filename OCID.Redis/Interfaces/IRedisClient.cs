@@ -1,4 +1,6 @@
-namespace OCID.Redis;
+using OCID.Domain.Redis;
+
+namespace OCID.Redis.Interfaces;
 
 /// <summary>
 /// Abstraction over Redis used by the rest of the application (cache, sessions,
@@ -52,6 +54,14 @@ public interface IRedisClient
     // ---------- Counters ----------
 
     Task<long> IncrementAsync(string key, long value = 1, CancellationToken cancellationToken = default);
+
+    /// <summary>Atomically consumes a token from a Redis-backed token bucket.</summary>
+    Task<RateLimitDecision> TryConsumeRateLimitTokenAsync(
+        string key,
+        int tokenLimit,
+        double tokensPerSecond,
+        long keyExpiryMilliseconds,
+        CancellationToken cancellationToken = default);
 
     // ---------- Hashes ----------
 
