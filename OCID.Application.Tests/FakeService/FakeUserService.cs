@@ -1,6 +1,7 @@
 ﻿using OCID.Application.Interfaces;
 using OCID.Domain.Dto;
 using OCID.Infrastructure.Entities;
+using OCID.Infrastructure.Security;
 
 namespace OCID.Application.Tests.FakeService
 {
@@ -19,8 +20,9 @@ namespace OCID.Application.Tests.FakeService
             return Task.FromResult(_users.FirstOrDefault(x => x.Id == id));
         }
 
-        public Task<Guid> CreateAsync(User user, CancellationToken cancellationToken = default)
+        public Task<Guid> CreateAsync(User user, string password, CancellationToken cancellationToken = default)
         {
+            user.PasswordHash = PasswordHasher.Hash(password);
             _users.Add(user);
             return Task.FromResult(user.Id);
         }

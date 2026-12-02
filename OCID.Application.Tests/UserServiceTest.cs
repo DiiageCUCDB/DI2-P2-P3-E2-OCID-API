@@ -78,7 +78,7 @@ public class UserServiceTests
         var user = _userFaker.Generate();
 
         // Act
-        var result = await _userService.CreateAsync(user);
+        var result = await _userService.CreateAsync(user, "test");
 
         // Assert
         Assert.Equal(user.Id, result);

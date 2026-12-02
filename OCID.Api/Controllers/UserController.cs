@@ -65,11 +65,10 @@ namespace OCID.Api.Controllers
             var user = new User
             {
                 Email = request.Email,
-                PasswordHash = request.PasswordHash,
                 IsOverlord = request.IsOverlord
             };
 
-            var id = await _userService.CreateAsync(user, cancellationToken);
+            var id = await _userService.CreateAsync(user, request.Password, cancellationToken);
             await LogAsync("User.Created", ct: cancellationToken);
 
             return CreatedAtAction(nameof(GetByIdAsync), new { id }, MapToDto(user));

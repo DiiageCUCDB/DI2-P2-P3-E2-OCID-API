@@ -25,9 +25,10 @@ namespace OCID.Application.Interfaces
         /// Creates a new user entry and returns its identifier.
         /// </summary>
         /// <param name="user">The user you want to add</param>
+        /// <param name="password">The user's password before the hash</param>
         /// <param name="cancellationToken">The token to cancel the operation, initialized by default</param>
         /// <returns>The new user's identifier</returns>
-        Task<Guid> CreateAsync(User user, CancellationToken cancellationToken = default);
+        Task<Guid> CreateAsync(User user, string password, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Updates an existing user entry and returns its identifier.
