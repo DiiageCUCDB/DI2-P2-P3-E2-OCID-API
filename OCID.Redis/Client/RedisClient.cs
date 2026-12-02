@@ -1,12 +1,43 @@
 using System.Text.Json;
 using Microsoft.Extensions.Options;
+using OCID.Domain.Redis;
+using OCID.Redis.Configuration;
+using OCID.Redis.Interfaces;
 using StackExchange.Redis;
 
-namespace OCID.Redis;
+namespace OCID.Redis.Client;
 
 public sealed class RedisClient : IRedisClient
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private const string ConsumeTokenBucketScript = """
+        local state = redis.call('HMGET', KEYS[1], 'tokens', 'updated')
+        local nowParts = redis.call('TIME')
+        local now = tonumber(nowParts[1]) * 1000 + math.floor(tonumber(nowParts[2]) / 1000)
+        local capacity = tonumber(ARGV[1])
+        local refillRate = tonumber(ARGV[2])
+        local tokens = tonumber(state[1])
+        local updated = tonumber(state[2])
+
+        if tokens == nil then
+            tokens = capacity
+            updated = now
+        end
+
+        tokens = math.min(capacity, tokens + math.max(0, now - updated) * refillRate / 1000)
+        local allowed = 0
+        local retryMilliseconds = 0
+        if tokens >= 1 then
+            tokens = tokens - 1
+            allowed = 1
+        else
+            retryMilliseconds = math.ceil((1 - tokens) / refillRate * 1000)
+        end
+
+        redis.call('HSET', KEYS[1], 'tokens', tokens, 'updated', now)
+        redis.call('PEXPIRE', KEYS[1], ARGV[3])
+        return {allowed, math.floor(tokens), retryMilliseconds}
+        """;
 
     private readonly IConnectionMultiplexer _connection;
     private readonly RedisOptions _options;
@@ -101,6 +132,39 @@ public sealed class RedisClient : IRedisClient
 
     public async Task<long> IncrementAsync(string key, long value = 1, CancellationToken cancellationToken = default) =>
         await Db.StringIncrementAsync(BuildKey(key), value).WaitAsync(cancellationToken).ConfigureAwait(false);
+
+    public async Task<RateLimitDecision> TryConsumeRateLimitTokenAsync(
+        string key,
+        int tokenLimit,
+        double tokensPerSecond,
+        long keyExpiryMilliseconds,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(tokenLimit);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(tokensPerSecond);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(keyExpiryMilliseconds);
+
+        var result = (RedisResult[]?)await Db.ScriptEvaluateAsync(
+                ConsumeTokenBucketScript,
+                new RedisKey[] { BuildKey(key) },
+                new RedisValue[]
+                {
+                    tokenLimit,
+                    tokensPerSecond.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    keyExpiryMilliseconds,
+                })
+            .WaitAsync(cancellationToken).ConfigureAwait(false);
+
+        if (result is not { Length: 3 })
+        {
+            throw new InvalidOperationException("Redis returned an invalid token-bucket result.");
+        }
+
+        var allowed = (long)result[0] == 1;
+        var remainingTokens = (long)result[1];
+        var retryAfter = TimeSpan.FromMilliseconds((long)result[2]);
+        return new RateLimitDecision(allowed, remainingTokens, retryAfter);
+    }
 
     // ---------- Hashes ----------
 

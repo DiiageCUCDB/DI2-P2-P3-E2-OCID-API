@@ -1,10 +1,8 @@
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using OCID.Redis.Configuration;
 using OCID.Redis.Interfaces;
 using OCID.Redis.Store;
 
-namespace OCID.Redis.Extensions;
+namespace OCID.Api.Extensions;
 
 public static class RateLimitingServiceCollectionExtensions
 {
@@ -12,8 +10,7 @@ public static class RateLimitingServiceCollectionExtensions
     {
         services.AddOptions<RateLimitingOptions>()
             .Bind(configuration.GetSection(RateLimitingOptions.SectionName))
-            .Validate(options => options.Store is not null &&
-                                 (options.Store.Equals("Memory", StringComparison.OrdinalIgnoreCase) ||
+            .Validate(options => (options.Store.Equals("Memory", StringComparison.OrdinalIgnoreCase) ||
                                   options.Store.Equals("Redis", StringComparison.OrdinalIgnoreCase)),
                 "RateLimiting:Store must be either Memory or Redis.")
             .Validate(options => options.TokenLimit > 0, "RateLimiting:TokenLimit must be greater than zero.")

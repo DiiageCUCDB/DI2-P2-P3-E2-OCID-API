@@ -1,4 +1,4 @@
-namespace OCID.Redis;
+namespace OCID.Redis.Configuration;
 
 public sealed class RedisOptions
 {
