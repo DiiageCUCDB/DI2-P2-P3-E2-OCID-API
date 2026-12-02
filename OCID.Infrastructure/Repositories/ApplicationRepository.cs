@@ -1,0 +1,162 @@
+using Microsoft.EntityFrameworkCore;
+using OCID.Infrastructure.Data;
+using OCID.Infrastructure.Entities;
+using OCID.Infrastructure.Exceptions;
+using OCID.Infrastructure.Interfaces;
+
+namespace OCID.Infrastructure.Repositories;
+
+public class ApplicationRepository : IApplicationRepository
+{
+    private const int MaxUpdateAttempts = 3;
+
+    private readonly AppDbContext _db;
+
+    public ApplicationRepository(AppDbContext db) => _db = db;
+
+    public async Task<(IReadOnlyList<Application> Items, int Total)> QueryAsync(
+        string? search, int skip, int take, CancellationToken ct = default)
+    {
+        var query = _db.Applications.AsNoTracking();
+
+        if (!string.IsNullOrWhiteSpace(search))
+            query = query.Where(a => a.Name.Contains(search) || a.ClientId.Contains(search));
+
+        var total = await query.CountAsync(ct);
+        var items = await query
+            .Include(a => a.AllowedScopes).ThenInclude(s => s.Scope)
+            .Include(a => a.RedirectUris)
+            .AsSplitQuery()
+            .OrderBy(a => a.Name).ThenBy(a => a.ClientId)
+            .Skip(skip)
+            .Take(take)
+            .ToListAsync(ct);
+
+        return (items, total);
+    }
+
+    public async Task<Application?> GetByIdAsync(Guid id, CancellationToken ct = default)
+        => await LoadWithDetails(id).FirstOrDefaultAsync(ct);
+
+    public async Task<IReadOnlyList<Scope>> GetScopesByNamesAsync(
+        IReadOnlyCollection<string> names, CancellationToken ct = default)
+    {
+        var wanted = names.ToList();
+        return await _db.Scopes.AsNoTracking().Where(s => wanted.Contains(s.Name)).ToListAsync(ct);
+    }
+
+    public async Task<Application> AddAsync(
+        Application application, IReadOnlyCollection<Guid> scopeIds, IReadOnlyCollection<string> redirectUris,
+        CancellationToken ct = default)
+    {
+        application.AllowedScopes = scopeIds
+            .Select(scopeId => new ApplicationScope { ApplicationId = application.Id, ScopeId = scopeId })
+            .ToList();
+        application.RedirectUris = redirectUris
+            .Select(uri => new ApplicationRedirectUri { ApplicationId = application.Id, Uri = uri })
+            .ToList();
+
+        _db.Applications.Add(application);
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException exception)
+        {
+            _db.ChangeTracker.Clear();
+
+            // L'index unique IX_Applications_ClientId a refusé l'insertion.
+            if (await _db.Applications.AnyAsync(a => a.ClientId == application.ClientId, ct))
+                throw new ConflictException(
+                    $"An application with client id '{application.ClientId}' already exists.", exception);
+
+            throw;
+        }
+
+        _db.ChangeTracker.Clear();
+        return await LoadWithDetails(application.Id).FirstAsync(ct);
+    }
+
+    /// <summary>
+    /// Remplace nom, first-party, scopes et URI. Même stratégie que <see cref="RoleRepository.UpdateAsync"/> :
+    /// la colonne <c>RowVersion</c> fait échouer l'écriture si l'application a changé depuis sa lecture, on relit
+    /// et on réapplique (PUT = remplacement complet, la dernière écriture gagne).
+    /// </summary>
+    public async Task<Application?> UpdateAsync(
+        Guid id, string name, bool isFirstParty, IReadOnlyCollection<Guid> scopeIds,
+        IReadOnlyCollection<string> redirectUris, CancellationToken ct = default)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            var application = await _db.Applications
+                .Include(a => a.AllowedScopes)
+                .Include(a => a.RedirectUris)
+                .AsSplitQuery()
+                .FirstOrDefaultAsync(a => a.Id == id, ct);
+            if (application is null) return null;
+
+            application.Name = name;
+            application.IsFirstParty = isFirstParty;
+            // Change toujours : garantit un UPDATE de la ligne, donc le contrôle et l'incrément de RowVersion.
+            application.UpdatedAt = DateTimeOffset.UtcNow;
+
+            foreach (var link in application.AllowedScopes.Where(s => !scopeIds.Contains(s.ScopeId)).ToList())
+                application.AllowedScopes.Remove(link);
+
+            var existingScopes = application.AllowedScopes.Select(s => s.ScopeId).ToHashSet();
+            foreach (var scopeId in scopeIds.Where(s => !existingScopes.Contains(s)))
+                application.AllowedScopes.Add(new ApplicationScope { ApplicationId = id, ScopeId = scopeId });
+
+            foreach (var uri in application.RedirectUris.Where(u => !redirectUris.Contains(u.Uri)).ToList())
+                _db.ApplicationRedirectUris.Remove(uri);
+
+            var existingUris = application.RedirectUris.Select(u => u.Uri).ToHashSet(StringComparer.Ordinal);
+            foreach (var uri in redirectUris.Where(u => !existingUris.Contains(u)))
+                _db.ApplicationRedirectUris.Add(new ApplicationRedirectUri { ApplicationId = id, Uri = uri });
+
+            try
+            {
+                await _db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException)
+            {
+                // Modification concurrente (RowVersion) ou lien déjà inséré par une autre requête :
+                // on repart d'un état propre ; après MaxUpdateAttempts échecs on laisse remonter.
+                _db.ChangeTracker.Clear();
+                if (attempt >= MaxUpdateAttempts) throw;
+                continue;
+            }
+
+            _db.ChangeTracker.Clear();
+            return await LoadWithDetails(id).FirstAsync(ct);
+        }
+    }
+
+    public async Task<Application?> UpdateSecretHashAsync(Guid id, string secretHash, CancellationToken ct = default)
+    {
+        // UPDATE direct : la RowVersion est incrémentée par SQL Server.
+        var updated = await _db.Applications
+            .Where(a => a.Id == id)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(a => a.ClientSecretHash, secretHash)
+                .SetProperty(a => a.UpdatedAt, DateTimeOffset.UtcNow), ct);
+
+        return updated == 0 ? null : await LoadWithDetails(id).FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<bool> DeleteAsync(Guid id, CancellationToken ct = default)
+    {
+        // ApplicationScopes, ApplicationRedirectUris et Tokens sont supprimés en cascade par la base.
+        var deleted = await _db.Applications.Where(a => a.Id == id).ExecuteDeleteAsync(ct);
+        return deleted > 0;
+    }
+
+    /// <summary>Application + scopes + URI, lue sans suivi (même raison que pour les rôles).</summary>
+    private IQueryable<Application> LoadWithDetails(Guid id) =>
+        _db.Applications
+            .AsNoTracking()
+            .Include(a => a.AllowedScopes).ThenInclude(s => s.Scope)
+            .Include(a => a.RedirectUris)
+            .AsSplitQuery()
+            .Where(a => a.Id == id);
+}

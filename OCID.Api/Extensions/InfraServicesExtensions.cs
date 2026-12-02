@@ -14,6 +14,7 @@ public static class InfraServicesExtensions
     {
         services.AddScoped<ILogRepository, LogRepository>();
         services.AddScoped<IRoleRepository, RoleRepository>();
+        services.AddScoped<IApplicationRepository, ApplicationRepository>();
         return services;
     }
 }
