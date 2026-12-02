@@ -1,0 +1,5 @@
+# Faux positifs gitleaks confirmés (format : <commit>:<fichier>:<règle>:<ligne>, voir la sortie "Fingerprint").
+# Ajouter une entrée uniquement après avoir vérifié qu'il ne s'agit pas d'un vrai secret.
+
+# Clé de signature HS256 factice d'un test unitaire (branche feat/jwt), jamais utilisée hors des tests.
+f427ae0837846e9a2561b8236c028fa7f842c5b8:OCID.Infrastructure.Tests/Security/JwtTokenHelperTests.cs:generic-api-key:11
