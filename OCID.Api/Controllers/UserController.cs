@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using OCID.Api.Attributes;
 using OCID.Application.Interfaces;
 using OCID.Domain.Dto;
@@ -28,9 +29,9 @@ namespace OCID.Api.Controllers
         /// <returns>A paginated list of users</returns>
         [HttpQuery]
         [ProducesResponseType(typeof(Paged<UserDto>), StatusCodes.Status200OK)]
-        public async Task<ActionResult<Paged<UserDto>>> GetAllAsync([FromQuery] PageQuery query, CancellationToken cancellationToken = default)
+        public async Task<ActionResult<Paged<UserDto>>> GetAllAsync([FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] PageQuery? query, CancellationToken cancellationToken = default)
         {
-            var result = await _userService.GetAllAsync(query, cancellationToken);
+            var result = await _userService.GetAllAsync(query ?? new PageQuery(), cancellationToken);
             var response = new Paged<UserDto>(result.Items.Select(MapToDto).ToList(), result.Total, result.Skip, result.Take);
             return Ok(response);
         }
@@ -41,13 +42,13 @@ namespace OCID.Api.Controllers
         /// <param name="id">The identifier of the user</param>
         /// <param name="cancellationToken">The token to cancel the operation</param>
         /// <returns>The requested user</returns>
-        [HttpGet("{id:guid}")]
+        [HttpGet("{id:guid}", Name = "GetUserById")]
         [ProducesResponseType(typeof(UserDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<ActionResult<UserDto>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
         {
             var user = await _userService.GetByIdAsync(id, cancellationToken);
-            if (user is null)return NotFound();
+            if (user is null) return NotFound();
             return Ok(MapToDto(user));
         }
 
@@ -71,7 +72,10 @@ namespace OCID.Api.Controllers
             var id = await _userService.CreateAsync(user, request.Password, cancellationToken);
             await LogAsync("User.Created", ct: cancellationToken);
 
-            return CreatedAtAction(nameof(GetByIdAsync), new { id }, MapToDto(user));
+            var createdUser = await _userService.GetByIdAsync(id, cancellationToken);
+            if (createdUser is null) return Problem("The user was created but could not be retrieved.");
+
+            return CreatedAtRoute("GetUserById", new { id }, MapToDto(createdUser));
         }
 
         /// <summary>

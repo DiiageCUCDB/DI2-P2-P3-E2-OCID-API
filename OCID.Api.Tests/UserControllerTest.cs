@@ -6,7 +6,6 @@ using OCID.Infrastructure.Entities;
 using OCID.Application.Tests.FakeService;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 
 namespace OCID.Api.Tests
 {
