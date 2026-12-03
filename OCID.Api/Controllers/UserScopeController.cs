@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using OCID.Api.Attributes;
 using OCID.Application.Interfaces;
 using OCID.Domain.Dto;
@@ -25,7 +26,7 @@ namespace OCID.Api.Controllers
         /// <returns>A paginated list of user scopes</returns>
         [HttpQuery]
         [ProducesResponseType(typeof(Paged<UserScopeDto>), StatusCodes.Status200OK)]
-        public async Task<ActionResult<Paged<UserScopeDto>>> GetAllAsync([FromQuery] PageQuery query, CancellationToken cancellationToken = default)
+        public async Task<ActionResult<Paged<UserScopeDto>>> GetAllAsync([FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] PageQuery? query, CancellationToken cancellationToken = default)
         {
             var result = await _userScopeService.GetAllAsync(query, cancellationToken);
             var response = new Paged<UserScopeDto>(result.Items.Select(MapToDto).ToList(), result.Total, result.Skip, result.Take);
@@ -41,7 +42,7 @@ namespace OCID.Api.Controllers
         /// <returns>A paginated list of user scopes</returns>
         [HttpQuery("user/{userId:guid}")]
         [ProducesResponseType(typeof(Paged<UserScopeDto>), StatusCodes.Status200OK)]
-        public async Task<ActionResult<Paged<UserScopeDto>>> GetByUserIdAsync(Guid userId, [FromQuery] PageQuery query, CancellationToken cancellationToken = default)
+        public async Task<ActionResult<Paged<UserScopeDto>>> GetByUserIdAsync(Guid userId, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] PageQuery? query, CancellationToken cancellationToken = default)
         {
             var result = await _userScopeService.GetByUserIdAsync(userId, query, cancellationToken);
             var response = new Paged<UserScopeDto>(result.Items.Select(MapToDto).ToList(), result.Total, result.Skip, result.Take);
@@ -57,7 +58,7 @@ namespace OCID.Api.Controllers
         /// <returns>A paginated list of user scopes</returns>
         [HttpQuery("scope/{scopeId:guid}")]
         [ProducesResponseType(typeof(Paged<UserScopeDto>), StatusCodes.Status200OK)]
-        public async Task<ActionResult<Paged<UserScopeDto>>> GetByScopeIdAsync(Guid scopeId, [FromQuery] PageQuery query, CancellationToken cancellationToken = default)
+        public async Task<ActionResult<Paged<UserScopeDto>>> GetByScopeIdAsync(Guid scopeId, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] PageQuery? query, CancellationToken cancellationToken = default)
         {
             var result = await _userScopeService.GetByScopeIdAsync(scopeId, query, cancellationToken);
             var response = new Paged<UserScopeDto>( result.Items.Select(MapToDto).ToList(), result.Total, result.Skip, result.Take);
