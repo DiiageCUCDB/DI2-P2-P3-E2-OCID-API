@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using OCID.Api.Extensions;
 using Microsoft.OpenApi;
+using OCID.Api.Middleware;
 using OCID.Infrastructure.Data;
 using OCID.Infrastructure.Security;
 using Scalar.AspNetCore;
@@ -54,6 +55,8 @@ try
     builder.Services.AddDatabase(builder.Configuration);
     builder.Services.AddInfraServices();
     builder.Services.AddAppServices();
+    builder.Services.AddRedisClient(builder.Configuration);
+    builder.Services.AddRateLimiting(builder.Configuration);
     builder.Services.AddHealthChecks();
 
     var app = builder.Build();
@@ -91,6 +94,7 @@ try
     app.MapHealthChecks("/health");
 
     app.UseHttpsRedirection();
+    app.UseMiddleware<RateLimitingMiddleware>();
     app.UseAuthentication();
     app.UseAuthorization();
     app.MapControllers();
