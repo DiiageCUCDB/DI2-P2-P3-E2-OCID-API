@@ -131,11 +131,11 @@ public class ApplicationRepository : IApplicationRepository
                 _db.ChangeTracker.Clear();
 
                 // Seul cas transitoire : une autre requête a inséré entre-temps un des liens application-scope
-                // qu'on ajoutait (clé primaire en double). Toute autre erreur (scope supprimé entre la validation
-                // et l'écriture, contrainte violée...) n'est pas un conflit de concurrence : on la laisse remonter.
-                var duplicateLink = addedScopeIds.Count > 0 && await _db.ApplicationScopes
-                    .AnyAsync(s => s.ApplicationId == id && addedScopeIds.Contains(s.ScopeId), ct);
-                if (!duplicateLink) throw;
+                // qu'on ajoutait (clé primaire en double). On ne réessaie que si ce lien existe désormais ET que
+                // tous les scopes ajoutés existent encore : sinon l'échec peut venir d'une clé étrangère (scope
+                // supprimé entre la validation et l'écriture), qui n'est pas un conflit de concurrence.
+                // Vérification indépendante du fournisseur (SQL Server en production, SQLite dans les tests).
+                if (!await IsDuplicateScopeLinkRaceAsync(id, addedScopeIds, ct)) throw;
                 if (attempt >= MaxUpdateAttempts) throw ConcurrentUpdateConflict(id, exception);
                 continue;
             }
@@ -144,6 +144,18 @@ public class ApplicationRepository : IApplicationRepository
             // Null si l'application a été supprimée juste après l'écriture : le service renvoie alors 404.
             return await LoadWithDetails(id).FirstOrDefaultAsync(ct);
         }
+    }
+
+    private async Task<bool> IsDuplicateScopeLinkRaceAsync(Guid id, List<Guid> addedScopeIds, CancellationToken ct)
+    {
+        if (addedScopeIds.Count == 0) return false;
+
+        var linkInsertedElsewhere = await _db.ApplicationScopes
+            .AnyAsync(s => s.ApplicationId == id && addedScopeIds.Contains(s.ScopeId), ct);
+        if (!linkInsertedElsewhere) return false;
+
+        var existingScopes = await _db.Scopes.CountAsync(s => addedScopeIds.Contains(s.Id), ct);
+        return existingScopes == addedScopeIds.Count;
     }
 
     private static ConflictException ConcurrentUpdateConflict(Guid id, Exception inner) =>

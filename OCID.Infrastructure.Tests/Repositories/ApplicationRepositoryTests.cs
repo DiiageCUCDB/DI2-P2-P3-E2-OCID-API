@@ -231,6 +231,29 @@ public sealed class ApplicationRepositoryTests : IDisposable
         Assert.Equal("App", (await db.Applications.SingleAsync()).Name);
     }
 
+    [Fact]
+    public async Task Update_DoesNotRetry_WhenLinkWasInsertedConcurrentlyButAnotherScopeWasDeleted()
+    {
+        var scopes = SeedScopes("openid", "email");
+        var app = SeedApplication("App", "app");
+        // Une autre requête insère le lien "openid" pendant qu'une troisième supprime le scope "email" :
+        // l'échec peut venir de la clé étrangère, ce n'est pas une simple course sur le lien.
+        var interceptor = new SaveInterceptor(_ =>
+        {
+            using var other = _database.CreateContext();
+            other.ApplicationScopes.Add(new ApplicationScope { ApplicationId = app.Id, ScopeId = scopes["openid"].Id });
+            other.Scopes.Remove(other.Scopes.Single(s => s.Name == "email"));
+            other.SaveChanges();
+        });
+        var repository = new ApplicationRepository(_database.CreateContext(interceptor));
+
+        var exception = await Assert.ThrowsAsync<DbUpdateException>(() => repository.UpdateAsync(
+            app.Id, "New", false, [scopes["openid"].Id, scopes["email"].Id], []));
+
+        Assert.IsNotType<DbUpdateConcurrencyException>(exception);
+        Assert.Equal(1, interceptor.Calls);
+    }
+
     /// <summary>Exécute <c>onSaving</c> (avec le numéro d'appel) avant chaque <c>SaveChanges</c>.</summary>
     private sealed class SaveInterceptor(Action<int> onSaving) : SaveChangesInterceptor
     {
