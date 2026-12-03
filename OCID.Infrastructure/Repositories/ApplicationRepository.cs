@@ -104,7 +104,8 @@ public class ApplicationRepository : IApplicationRepository
                 application.AllowedScopes.Remove(link);
 
             var existingScopes = application.AllowedScopes.Select(s => s.ScopeId).ToHashSet();
-            foreach (var scopeId in scopeIds.Where(s => !existingScopes.Contains(s)))
+            var addedScopeIds = scopeIds.Where(s => !existingScopes.Contains(s)).ToList();
+            foreach (var scopeId in addedScopeIds)
                 application.AllowedScopes.Add(new ApplicationScope { ApplicationId = id, ScopeId = scopeId });
 
             foreach (var uri in application.RedirectUris.Where(u => !redirectUris.Contains(u.Uri)).ToList())
@@ -118,14 +119,24 @@ public class ApplicationRepository : IApplicationRepository
             {
                 await _db.SaveChangesAsync(ct);
             }
+            catch (DbUpdateConcurrencyException exception)
+            {
+                // RowVersion modifiée (ou ligne supprimée) depuis la lecture : on relit et on réapplique.
+                _db.ChangeTracker.Clear();
+                if (attempt >= MaxUpdateAttempts) throw ConcurrentUpdateConflict(id, exception);
+                continue;
+            }
             catch (DbUpdateException exception)
             {
-                // Modification concurrente (RowVersion) ou lien déjà inséré par une autre requête :
-                // on repart d'un état propre ; après MaxUpdateAttempts échecs on signale un conflit (409).
                 _db.ChangeTracker.Clear();
-                if (attempt >= MaxUpdateAttempts)
-                    throw new ConflictException(
-                        $"Application '{id}' was modified concurrently, please retry.", exception);
+
+                // Seul cas transitoire : une autre requête a inséré entre-temps un des liens application-scope
+                // qu'on ajoutait (clé primaire en double). Toute autre erreur (scope supprimé entre la validation
+                // et l'écriture, contrainte violée...) n'est pas un conflit de concurrence : on la laisse remonter.
+                var duplicateLink = addedScopeIds.Count > 0 && await _db.ApplicationScopes
+                    .AnyAsync(s => s.ApplicationId == id && addedScopeIds.Contains(s.ScopeId), ct);
+                if (!duplicateLink) throw;
+                if (attempt >= MaxUpdateAttempts) throw ConcurrentUpdateConflict(id, exception);
                 continue;
             }
 
@@ -134,6 +145,9 @@ public class ApplicationRepository : IApplicationRepository
             return await LoadWithDetails(id).FirstOrDefaultAsync(ct);
         }
     }
+
+    private static ConflictException ConcurrentUpdateConflict(Guid id, Exception inner) =>
+        new($"Application '{id}' was modified concurrently, please retry.", inner);
 
     public async Task<Application?> UpdateSecretHashAsync(Guid id, string secretHash, CancellationToken ct = default)
     {

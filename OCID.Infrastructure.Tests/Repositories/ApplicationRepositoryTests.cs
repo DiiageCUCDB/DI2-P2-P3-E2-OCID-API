@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using OCID.Infrastructure.Entities;
 using OCID.Infrastructure.Exceptions;
 using OCID.Infrastructure.Repositories;
@@ -178,6 +179,69 @@ public sealed class ApplicationRepositoryTests : IDisposable
         var updated = await Repository().UpdateAsync(Guid.NewGuid(), "x", false, [], []);
 
         Assert.Null(updated);
+    }
+
+    [Fact]
+    public async Task Update_ThrowsConflict_WhenConcurrentModificationsExhaustRetries()
+    {
+        var app = SeedApplication("App", "app");
+        var interceptor = new SaveInterceptor(_ => throw new DbUpdateConcurrencyException("row changed"));
+        var repository = new ApplicationRepository(_database.CreateContext(interceptor));
+
+        var exception = await Assert.ThrowsAsync<ConflictException>(
+            () => repository.UpdateAsync(app.Id, "New", false, [], []));
+
+        Assert.IsType<DbUpdateConcurrencyException>(exception.InnerException);
+        Assert.Equal(3, interceptor.Calls);
+    }
+
+    [Fact]
+    public async Task Update_Retries_WhenAnotherRequestInsertedTheSameScopeLink()
+    {
+        var scopes = SeedScopes("openid");
+        var app = SeedApplication("App", "app");
+        // Premier essai : une autre requête insère le même lien juste avant notre écriture (clé primaire en double).
+        var interceptor = new SaveInterceptor(calls =>
+        {
+            if (calls > 1) return;
+            using var other = _database.CreateContext();
+            other.ApplicationScopes.Add(new ApplicationScope { ApplicationId = app.Id, ScopeId = scopes["openid"].Id });
+            other.SaveChanges();
+        });
+        var repository = new ApplicationRepository(_database.CreateContext(interceptor));
+
+        var updated = await repository.UpdateAsync(app.Id, "New", false, [scopes["openid"].Id], []);
+
+        Assert.Equal("New", updated!.Name);
+        Assert.Equal("openid", Assert.Single(updated.AllowedScopes).Scope.Name);
+        Assert.Equal(2, interceptor.Calls);
+    }
+
+    [Fact]
+    public async Task Update_DoesNotReportConflict_WhenScopeNoLongerExists()
+    {
+        var app = SeedApplication("App", "app");
+
+        // Scope supprimé entre la validation du service et l'écriture : erreur de clé étrangère, pas de concurrence.
+        var exception = await Assert.ThrowsAsync<DbUpdateException>(
+            () => Repository().UpdateAsync(app.Id, "New", false, [Guid.NewGuid()], []));
+
+        Assert.IsNotType<DbUpdateConcurrencyException>(exception);
+        await using var db = _database.CreateContext();
+        Assert.Equal("App", (await db.Applications.SingleAsync()).Name);
+    }
+
+    /// <summary>Exécute <c>onSaving</c> (avec le numéro d'appel) avant chaque <c>SaveChanges</c>.</summary>
+    private sealed class SaveInterceptor(Action<int> onSaving) : SaveChangesInterceptor
+    {
+        public int Calls { get; private set; }
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            onSaving(++Calls);
+            return base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
     }
 
     // ---------- UpdateSecretHashAsync ----------

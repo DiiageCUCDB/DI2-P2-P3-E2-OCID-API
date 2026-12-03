@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using OCID.Infrastructure.Data;
 
 namespace OCID.Infrastructure.Tests.Repositories;
@@ -20,8 +21,11 @@ internal sealed class SqliteDatabase : IDisposable
         db.Database.EnsureCreated();
     }
 
-    public AppDbContext CreateContext() =>
-        new SqliteAppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_connection).Options);
+    public AppDbContext CreateContext(params IInterceptor[] interceptors) =>
+        new SqliteAppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(_connection)
+            .AddInterceptors(interceptors)
+            .Options);
 
     public void Dispose() => _connection.Dispose();
 
