@@ -13,6 +13,7 @@ internal sealed class FakeApplicationRepository : IApplicationRepository
 
     public string? LastSearch { get; private set; }
     public Exception? AddException { get; set; }
+    public Exception? UpdateException { get; set; }
 
     /// <summary>Simule une suppression concurrente entre la lecture du service et l'écriture.</summary>
     public bool VanishOnWrite { get; set; }
@@ -84,6 +85,8 @@ internal sealed class FakeApplicationRepository : IApplicationRepository
         Guid id, string name, bool isFirstParty, IReadOnlyCollection<Guid> scopeIds,
         IReadOnlyCollection<string> redirectUris, CancellationToken cancellationToken = default)
     {
+        if (UpdateException is not null) throw UpdateException;
+
         var app = Find(id);
         if (app is null) return Task.FromResult<ApplicationEntity?>(null);
 

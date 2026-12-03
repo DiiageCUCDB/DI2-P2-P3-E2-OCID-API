@@ -101,8 +101,17 @@ public class ApplicationService : IApplicationService
         var (scopeIds, scopeError) = await ResolveScopesAsync(request.Scopes, cancellationToken);
         if (scopeError is not null) return ServiceResult<ApplicationDto>.Invalid(scopeError);
 
-        var updated = await _repository.UpdateAsync(
-            id, name, request.IsFirstParty, scopeIds, redirectUris, cancellationToken);
+        ApplicationEntity? updated;
+        try
+        {
+            updated = await _repository.UpdateAsync(
+                id, name, request.IsFirstParty, scopeIds, redirectUris, cancellationToken);
+        }
+        catch (ConflictException exception)
+        {
+            // Écritures concurrentes : les tentatives du dépôt sont épuisées.
+            return ServiceResult<ApplicationDto>.Conflict(exception.Message);
+        }
 
         // Supprimée entre-temps par une autre requête.
         return updated is null

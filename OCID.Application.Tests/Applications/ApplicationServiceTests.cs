@@ -325,6 +325,18 @@ public class ApplicationServiceTests
     }
 
     [Fact]
+    public async Task Update_ReturnsConflict_WhenConcurrentWritesExhaustRetries()
+    {
+        var app = _repo.AddApplication("x");
+        _repo.UpdateException = new ConflictException("modified concurrently");
+
+        var result = await _service.UpdateAsync(app.Id, new UpdateApplicationRequest { Name = "y" });
+
+        Assert.Equal(ResultStatus.Conflict, result.Status);
+        Assert.Equal("modified concurrently", result.Error);
+    }
+
+    [Fact]
     public async Task Update_ReturnsInvalid_ForBlankName_BadUri_OrUnknownScope_WithoutChangingAnything()
     {
         var app = _repo.AddApplication("keep", redirectUris: ["https://a.example/cb"]);

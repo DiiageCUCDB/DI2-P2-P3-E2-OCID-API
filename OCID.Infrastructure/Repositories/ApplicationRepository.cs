@@ -118,17 +118,20 @@ public class ApplicationRepository : IApplicationRepository
             {
                 await _db.SaveChangesAsync(ct);
             }
-            catch (DbUpdateException)
+            catch (DbUpdateException exception)
             {
                 // Modification concurrente (RowVersion) ou lien déjà inséré par une autre requête :
-                // on repart d'un état propre ; après MaxUpdateAttempts échecs on laisse remonter.
+                // on repart d'un état propre ; après MaxUpdateAttempts échecs on signale un conflit (409).
                 _db.ChangeTracker.Clear();
-                if (attempt >= MaxUpdateAttempts) throw;
+                if (attempt >= MaxUpdateAttempts)
+                    throw new ConflictException(
+                        $"Application '{id}' was modified concurrently, please retry.", exception);
                 continue;
             }
 
             _db.ChangeTracker.Clear();
-            return await LoadWithDetails(id).FirstAsync(ct);
+            // Null si l'application a été supprimée juste après l'écriture : le service renvoie alors 404.
+            return await LoadWithDetails(id).FirstOrDefaultAsync(ct);
         }
     }
 
