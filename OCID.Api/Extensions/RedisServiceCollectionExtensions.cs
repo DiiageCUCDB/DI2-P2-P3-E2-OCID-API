@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Options;
-using OCID.Redis;
 using OCID.Redis.Client;
 using OCID.Redis.Configuration;
 using OCID.Redis.Interfaces;
