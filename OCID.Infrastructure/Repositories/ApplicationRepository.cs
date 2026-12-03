@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using OCID.Infrastructure.Data;
 using OCID.Infrastructure.Entities;
@@ -11,8 +12,22 @@ public class ApplicationRepository : IApplicationRepository
     private const int MaxUpdateAttempts = 3;
 
     private readonly AppDbContext _db;
+    private readonly Func<DbUpdateException, bool> _isDuplicateScopeLink;
 
-    public ApplicationRepository(AppDbContext db) => _db = db;
+    /// <param name="db">Contexte EF Core.</param>
+    /// <param name="isDuplicateScopeLink">
+    /// Reconnaît, dans l'erreur du fournisseur, une clé en double sur la table <c>ApplicationScopes</c>.
+    /// Par défaut : SQL Server (erreurs 2627 / 2601). Les tests SQLite fournissent leur propre détection.
+    /// </param>
+    public ApplicationRepository(AppDbContext db, Func<DbUpdateException, bool>? isDuplicateScopeLink = null)
+    {
+        _db = db;
+        _isDuplicateScopeLink = isDuplicateScopeLink ?? IsSqlServerDuplicateScopeLink;
+    }
+
+    public static bool IsSqlServerDuplicateScopeLink(DbUpdateException exception) =>
+        exception.InnerException is SqlException { Number: 2627 or 2601 } sql
+        && sql.Message.Contains(nameof(AppDbContext.ApplicationScopes), StringComparison.Ordinal);
 
     public async Task<(IReadOnlyList<Application> Items, int Total)> QueryAsync(
         string? search, int skip, int take, CancellationToken ct = default)
@@ -131,11 +146,11 @@ public class ApplicationRepository : IApplicationRepository
                 _db.ChangeTracker.Clear();
 
                 // Seul cas transitoire : une autre requête a inséré entre-temps un des liens application-scope
-                // qu'on ajoutait (clé primaire en double). On ne réessaie que si ce lien existe désormais ET que
-                // tous les scopes ajoutés existent encore : sinon l'échec peut venir d'une clé étrangère (scope
-                // supprimé entre la validation et l'écriture), qui n'est pas un conflit de concurrence.
-                // Vérification indépendante du fournisseur (SQL Server en production, SQLite dans les tests).
-                if (!await IsDuplicateScopeLinkRaceAsync(id, addedScopeIds, ct)) throw;
+                // qu'on ajoutait. On ne réessaie que si l'erreur du fournisseur est bien une clé en double sur
+                // ApplicationScopes, que ce lien existe désormais et que tous les scopes ajoutés existent encore.
+                // Toute autre erreur (clé étrangère, autre contrainte...) n'est pas un conflit de concurrence.
+                if (!_isDuplicateScopeLink(exception) || !await IsDuplicateScopeLinkRaceAsync(id, addedScopeIds, ct))
+                    throw;
                 if (attempt >= MaxUpdateAttempts) throw ConcurrentUpdateConflict(id, exception);
                 continue;
             }

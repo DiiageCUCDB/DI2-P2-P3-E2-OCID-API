@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using OCID.Infrastructure.Entities;
@@ -208,7 +209,7 @@ public sealed class ApplicationRepositoryTests : IDisposable
             other.ApplicationScopes.Add(new ApplicationScope { ApplicationId = app.Id, ScopeId = scopes["openid"].Id });
             other.SaveChanges();
         });
-        var repository = new ApplicationRepository(_database.CreateContext(interceptor));
+        var repository = new ApplicationRepository(_database.CreateContext(interceptor), IsSqliteDuplicateScopeLink);
 
         var updated = await repository.UpdateAsync(app.Id, "New", false, [scopes["openid"].Id], []);
 
@@ -245,7 +246,7 @@ public sealed class ApplicationRepositoryTests : IDisposable
             other.Scopes.Remove(other.Scopes.Single(s => s.Name == "email"));
             other.SaveChanges();
         });
-        var repository = new ApplicationRepository(_database.CreateContext(interceptor));
+        var repository = new ApplicationRepository(_database.CreateContext(interceptor), IsSqliteDuplicateScopeLink);
 
         var exception = await Assert.ThrowsAsync<DbUpdateException>(() => repository.UpdateAsync(
             app.Id, "New", false, [scopes["openid"].Id, scopes["email"].Id], []));
@@ -253,6 +254,43 @@ public sealed class ApplicationRepositoryTests : IDisposable
         Assert.IsNotType<DbUpdateConcurrencyException>(exception);
         Assert.Equal(1, interceptor.Calls);
     }
+
+    [Fact]
+    public async Task Update_DoesNotRetry_UnrelatedDatabaseError_EvenIfLinkWasInsertedConcurrently()
+    {
+        var scopes = SeedScopes("openid");
+        var app = SeedApplication("App", "app");
+        // Le lien demandé existe déjà (autre requête), mais l'échec vient d'ailleurs : pas de nouvel essai.
+        var interceptor = new SaveInterceptor(_ =>
+        {
+            using (var other = _database.CreateContext())
+            {
+                other.ApplicationScopes.Add(new ApplicationScope { ApplicationId = app.Id, ScopeId = scopes["openid"].Id });
+                other.SaveChanges();
+            }
+            throw new DbUpdateException("unrelated failure");
+        });
+        var repository = new ApplicationRepository(_database.CreateContext(interceptor), IsSqliteDuplicateScopeLink);
+
+        var exception = await Assert.ThrowsAsync<DbUpdateException>(
+            () => repository.UpdateAsync(app.Id, "New", false, [scopes["openid"].Id], []));
+
+        Assert.Equal("unrelated failure", exception.Message);
+        Assert.Equal(1, interceptor.Calls);
+    }
+
+    [Fact]
+    public void SqlServerClassifier_IgnoresErrorsThatAreNotSqlServerDuplicateKeys()
+    {
+        Assert.False(ApplicationRepository.IsSqlServerDuplicateScopeLink(new DbUpdateException("x")));
+        Assert.False(ApplicationRepository.IsSqlServerDuplicateScopeLink(
+            new DbUpdateException("x", new InvalidOperationException("ApplicationScopes"))));
+    }
+
+    /// <summary>Équivalent SQLite de la détection SQL Server : clé primaire en double sur ApplicationScopes.</summary>
+    private static bool IsSqliteDuplicateScopeLink(DbUpdateException exception) =>
+        exception.InnerException is SqliteException { SqliteExtendedErrorCode: 1555 or 2067 } sqlite
+        && sqlite.Message.Contains("ApplicationScopes", StringComparison.Ordinal);
 
     /// <summary>Exécute <c>onSaving</c> (avec le numéro d'appel) avant chaque <c>SaveChanges</c>.</summary>
     private sealed class SaveInterceptor(Action<int> onSaving) : SaveChangesInterceptor
