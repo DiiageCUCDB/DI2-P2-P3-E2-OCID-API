@@ -14,7 +14,7 @@ namespace OCID.Domain.Dto
 
     public sealed record CreateUserRequest(
         string Email,
-        string PasswordHash,
+        string Password,
         bool IsOverlord = false
     );
 

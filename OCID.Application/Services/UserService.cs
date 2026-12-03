@@ -2,6 +2,7 @@
 using OCID.Domain.Dto;
 using OCID.Infrastructure.Entities;
 using OCID.Infrastructure.Interfaces;
+using OCID.Infrastructure.Security;
 
 namespace OCID.Application.Services
 {
@@ -24,8 +25,9 @@ namespace OCID.Application.Services
             return await _userRepository.GetByIdAsync(id, cancellationToken);
         }
 
-        public async Task<Guid> CreateAsync(User user, CancellationToken cancellationToken = default)
+        public async Task<Guid> CreateAsync(User user, string password, CancellationToken cancellationToken = default)
         {
+            user.PasswordHash = PasswordHasher.Hash(password);
             var created = await _userRepository.AddAsync(user, cancellationToken);
             return created.Id;
         }

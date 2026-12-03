@@ -6,7 +6,6 @@ using OCID.Infrastructure.Entities;
 using OCID.Application.Tests.FakeService;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 
 namespace OCID.Api.Tests
 {
@@ -48,7 +47,7 @@ namespace OCID.Api.Tests
         [Fact]
         public async Task GetAllAsync_ReturnsOk()
         {
-            await _userService.CreateAsync(_userFaker.Generate());
+            await _userService.CreateAsync(_userFaker.Generate(), "test");
 
             var result = await _controller.GetAllAsync(new PageQuery());
 
@@ -59,7 +58,7 @@ namespace OCID.Api.Tests
         public async Task GetByIdAsync_WhenUserExists_ReturnsOk()
         {
             var user = _userFaker.Generate();
-            await _userService.CreateAsync(user);
+            await _userService.CreateAsync(user, "test");
 
             var result = await _controller.GetByIdAsync(user.Id);
 
@@ -81,13 +80,13 @@ namespace OCID.Api.Tests
 
             var request = new CreateUserRequest(
                 Email: user.Email,
-                PasswordHash: user.PasswordHash,
+                Password: user.PasswordHash,
                 IsOverlord: user.IsOverlord
             );
 
             var result = await _controller.CreateAsync(request);
 
-            Assert.IsType<CreatedAtActionResult>(result.Result);
+            Assert.IsType<CreatedAtRouteResult>(result.Result);
             Assert.Contains("User.Created", _logService.Events);
         }
 
@@ -95,7 +94,7 @@ namespace OCID.Api.Tests
         public async Task UpdateAsync_WhenUserExists_ReturnsOk()
         {
             var user = _userFaker.Generate();
-            await _userService.CreateAsync(user);
+            await _userService.CreateAsync(user, "test");
 
             var request = new UpdateUserRequest(
                 Email: _userFaker.Generate().Email,
@@ -127,7 +126,7 @@ namespace OCID.Api.Tests
         public async Task DeleteAsync_WhenUserExists_ReturnsNoContent()
         {
             var user = _userFaker.Generate();
-            await _userService.CreateAsync(user);
+            await _userService.CreateAsync(user, "test");
 
             var result = await _controller.RemoveAsync(user.Id);
 

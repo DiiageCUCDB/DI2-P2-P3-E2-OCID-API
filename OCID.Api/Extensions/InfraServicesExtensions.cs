@@ -1,3 +1,5 @@
+using OCID.Application.Interfaces;
+using OCID.Application.Services;
 using OCID.Infrastructure.Interfaces;
 using OCID.Infrastructure.Repositories;
 
@@ -15,6 +17,8 @@ public static class InfraServicesExtensions
         services.AddScoped<ILogRepository, LogRepository>();
         services.AddScoped<IRoleRepository, RoleRepository>();
         services.AddScoped<IApplicationRepository, ApplicationRepository>();
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IUserScopeRepository, UserScopeRepository>();
         return services;
     }
 }

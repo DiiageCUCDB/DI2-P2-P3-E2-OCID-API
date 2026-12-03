@@ -15,6 +15,8 @@ public static class AppServicesExtensions
         services.AddScoped<ILogService, LogService>();
         services.AddScoped<IRoleService, RoleService>();
         services.AddScoped<IApplicationService, ApplicationService>();
+        services.AddScoped<IUserService, UserService>();
+        services.AddScoped<IUserScopeService, UserScopeService>();
         return services;
     }
 }
