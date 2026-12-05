@@ -49,7 +49,8 @@ try
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
         // Create/update the schema first, in every environment
-        await context.Database.MigrateAsync();
+        var strategy = context.Database.CreateExecutionStrategy();
+await strategy.ExecuteAsync(() => context.Database.MigrateAsync());
 
         if (app.Environment.IsDevelopment() || args.Contains("--seed"))
             await DbInitializer.SeedAsync(context);
