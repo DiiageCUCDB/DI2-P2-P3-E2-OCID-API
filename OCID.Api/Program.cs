@@ -22,6 +22,17 @@ try
 
     var builder = WebApplication.CreateBuilder(args);
 
+    if (args.Contains("--migrate", StringComparer.OrdinalIgnoreCase))
+    {
+        builder.Services.AddDatabase(builder.Configuration);
+        var migrationApp = builder.Build();
+
+        using var scope = migrationApp.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await context.Database.MigrateAsync();
+        return;
+    }
+
     // CORS : origines autorisées lues depuis la configuration (séparées par des virgules),
     // ex. Cors__AllowedOrigins=http://localhost:3000,http://localhost:5173
     const string CorsPolicyName = "Frontend";
@@ -81,10 +92,13 @@ try
     {
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var config = scope.ServiceProvider.GetRequiredService<IConfiguration>();
-        var seedApp = config.GetSection("Seed:Application").Get<SeedApplicationOptions>();
 
-        // Create/update the schema first, in every environment
-        await context.Database.MigrateAsync();
+        if (config.GetValue<bool>("Database:MigrateOnStartup"))
+        {
+            await context.Database.MigrateAsync();
+        }
+
+        var seedApp = config.GetSection("Seed:Application").Get<SeedApplicationOptions>();
 
         // Scopes, roles, overlord and the configured application run everywhere (idempotent).
         // Fake users and apps only run with --seed.
@@ -140,7 +154,7 @@ catch (Exception ex)
 /// <item><description>Contrôleurs avec sérialisation JSON des énumérations en majuscules snake_case (<c>HOST</c>, <c>CRITICAL</c>...).</description></item>
 /// <item><description>OpenAPI et Scalar (<c>/scalar/v1</c>), exposés hors production uniquement ; la racine <c>/</c> redirige vers Scalar.</description></item>
 /// <item><description>Base de données (<see cref="OCID.Api.Extensions.DatabaseExtensions"/>) et services applicatifs (<see cref="OCID.Api.Extensions.AppServicesExtensions"/>).</description></item>
-/// <item><description>Migrations EF Core appliquées au démarrage, puis insertion idempotente des scopes, rôles, de l'overlord (<c>Seed:OverlordEmail</c> / <c>Seed:OverlordPassword</c>) et de l'application configurée (<c>Seed:Application</c>) ; données factices avec l'argument <c>--seed</c>.</description></item>
+/// <item><description>Migrations EF Core exécutées au démarrage lorsque <c>Database:MigrateOnStartup</c> est activé (Docker) ; l'argument <c>--migrate</c> les exécute puis termine le processus. Insertion idempotente des scopes, rôles, de l'overlord (<c>Seed:OverlordEmail</c> / <c>Seed:OverlordPassword</c>) et de l'application configurée (<c>Seed:Application</c>) ; données factices avec l'argument <c>--seed</c>.</description></item>
 /// <item><description>Sonde de santé sur <c>/health</c>, redirection HTTPS, CORS, authentification et autorisation, puis routage des contrôleurs.</description></item>
 /// </list>
 /// Toute exception levée au démarrage est écrite sur la console avant d'être relancée.

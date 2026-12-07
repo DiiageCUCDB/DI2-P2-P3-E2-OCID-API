@@ -10,6 +10,15 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      operation:
+        description: Deploy with migrations or apply migrations only
+        required: true
+        type: choice
+        options:
+          - deploy
+          - migrate
+        default: deploy
   workflow_call:
     inputs:
       ref:
@@ -41,12 +50,17 @@ jobs:
       contents: read
     env:
       AZURE_FUNCTIONAPP_NAME: ${{ vars.AZURE_FUNCTIONAPP_NAME }}
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
       INPUT_REF: ${{ inputs.ref }}
     steps:
       - name: Check configuration
         run: |
           if [ -z "${AZURE_FUNCTIONAPP_NAME}" ]; then
             echo "::error::Repository variable AZURE_FUNCTIONAPP_NAME is not set."
+            exit 1
+          fi
+          if [ -z "${AZURE_RESOURCE_GROUP}" ]; then
+            echo "::error::Repository variable AZURE_RESOURCE_GROUP is required to run database migrations."
             exit 1
           fi
 
@@ -82,6 +96,7 @@ jobs:
             -o "${RUNNER_TEMP}/publish"
 
       - name: Add Azure Functions host files
+        if: ${{ inputs.operation != 'migrate' }}
         run: |
           cp deploy/azure-functions/host.json "${RUNNER_TEMP}/publish/host.json"
           cp -r deploy/azure-functions/api "${RUNNER_TEMP}/publish/api"
@@ -90,6 +105,7 @@ jobs:
 
       # Zipped here (not via upload-artifact) so the executable bit survives
       - name: Package
+        if: ${{ inputs.operation != 'migrate' }}
         run: |
           chmod +x "${RUNNER_TEMP}/publish/OCID.Api"
           test -f "${RUNNER_TEMP}/publish/host.json"
@@ -105,7 +121,24 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
+      - name: Apply database migrations
+        run: |
+          CONNECTION_STRING="$(az functionapp config appsettings list \
+            --resource-group "${AZURE_RESOURCE_GROUP}" \
+            --name "${AZURE_FUNCTIONAPP_NAME}" \
+            --query "[?name=='ConnectionStrings__DefaultConnection'].value | [0]" \
+            --output tsv)"
+          if [ -z "${CONNECTION_STRING}" ] || [ "${CONNECTION_STRING}" = "None" ]; then
+            echo "::error::ConnectionStrings__DefaultConnection is not configured on the Function App."
+            exit 1
+          fi
+          echo "::add-mask::${CONNECTION_STRING}"
+          export ConnectionStrings__DefaultConnection="${CONNECTION_STRING}"
+          chmod +x "${RUNNER_TEMP}/publish/OCID.Api"
+          "${RUNNER_TEMP}/publish/OCID.Api" --migrate
+
       - name: Deploy to Azure Functions
+        if: ${{ inputs.operation != 'migrate' }}
         id: deploy
         uses: Azure/functions-action@c5060b3b8bb1ebbcb531abd00c822ecbaa8ea656 # v1.5.7
         with:
@@ -113,6 +146,7 @@ jobs:
           package: ${{ runner.temp }}/functionapp.zip
 
       - name: Smoke test /health
+        if: ${{ inputs.operation != 'migrate' }}
         env:
           APP_URL: ${{ steps.deploy.outputs.app-url }}
         run: |
@@ -120,5 +154,5 @@ jobs:
             echo "::warning::The deploy action returned no app-url, skipping the smoke test."
             exit 0
           fi
-          # A cold start plus the EF Core migrations at startup can take a while
+          # Allow time for the serverless app to cold start
           curl -fsS --retry 10 --retry-delay 15 --retry-all-errors --max-time 60 "${APP_URL%/}/health"

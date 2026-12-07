@@ -43,7 +43,7 @@ az identity federated-credential create --identity-name ocid-github-deploy --res
 1. **Settings > Environments**: create an environment named `production` (optionally add required reviewers).
 2. **Settings > Secrets and variables > Actions**:
    - secrets: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`
-   - variable: `AZURE_FUNCTIONAPP_NAME`
+   - variables: `AZURE_FUNCTIONAPP_NAME`, `AZURE_RESOURCE_GROUP`
 
 ## Things to know
 
@@ -51,6 +51,15 @@ az identity federated-credential create --identity-name ocid-github-deploy --res
   `docker.yml` creates the release tags that way, so for this workflow to fire automatically,
   give `semantic-release` a personal access token or GitHub App token instead of `GITHUB_TOKEN`.
   Otherwise run this workflow manually (Actions > Deploy to Azure Functions > Run workflow, choosing the tag).
-- The custom handler must start listening within **60 seconds**. `Program.cs` applies EF Core
-  migrations before the app starts serving, so a long migration can exceed that on a cold start.
+- The Docker image runs EF Core migrations when its container starts. In Azure Functions, migrations
+  are not run on API startup, so cold starts do not wait for schema changes. Every deployment applies
+  migrations automatically before deploying the new API version, using
+  `ConnectionStrings__DefaultConnection` from the Function App settings. To apply migrations
+  without deploying, manually run this workflow with the `migrate` operation.
+- Migrations run on the GitHub Actions runner, so Azure SQL must allow that runner to connect. If
+  the database is network-restricted, use an appropriately network-connected runner. Since the
+  migration runs before the new API version is deployed, keep schema changes compatible with the
+  currently running version during deployment.
+- The custom handler must start listening within **60 seconds**; keeping database migrations out of
+  Azure startup prevents long-running schema changes from delaying the handler's startup.
 - Docs endpoints (`/scalar`, `/openapi`) are disabled in `Production`, which is the default environment here.
