@@ -20,6 +20,7 @@ public static class InfraServicesExtensions
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IUserScopeRepository, UserScopeRepository>();
         services.AddScoped<IAuthRepository, AuthRepository>();
+        services.AddScoped<IExternalIdentityRepository, ExternalIdentityRepository>();
         return services;
     }
 }

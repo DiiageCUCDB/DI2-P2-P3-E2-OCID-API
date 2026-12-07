@@ -34,8 +34,8 @@ try
         options.AddPolicy(CorsPolicyName, policy =>
             policy.WithOrigins(allowedOrigins)
                 .AllowAnyHeader()
-                .AllowAnyMethod());
-        // .AllowCredentials() uniquement si le front envoie des cookies / credentials
+                .AllowAnyMethod()
+                .AllowCredentials());
     });
 
     builder.Services.AddControllers()
@@ -69,6 +69,7 @@ try
 
     // Extensions
     builder.Services.AddDatabase(builder.Configuration);
+    builder.Services.AddExternalAuthentication(builder.Configuration, builder.Environment);
     builder.Services.AddInfraServices();
     builder.Services.AddAppServices();
     builder.Services.AddRedisClient(builder.Configuration);
