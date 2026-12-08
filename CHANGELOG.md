@@ -1,3 +1,10 @@
+## [1.1.1](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/compare/v1.1.0...v1.1.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* correct project file copy for OCID.Redis in Dockerfile ([018fe19](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/018fe19dc76c952daa224afb4387093ca8713a36))
+
 # [1.1.0](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/compare/v1.0.1...v1.1.0) (2026-12-08)
 
 
