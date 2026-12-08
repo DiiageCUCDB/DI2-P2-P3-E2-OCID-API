@@ -110,7 +110,12 @@ try
 
     app.MapHealthChecks("/health");
 
-    app.UseHttpsRedirection();
+    // En développement le front appelle l'API en http://localhost : une redirection vers https
+    // casserait le préflight CORS et le cookie de session SameSite=Lax.
+    if (!app.Environment.IsDevelopment())
+    {
+        app.UseHttpsRedirection();
+    }
 
     // Après le routage (implicite) et AVANT l'authentification/autorisation :
     // c'est ce middleware qui répond aux requêtes préflight OPTIONS.

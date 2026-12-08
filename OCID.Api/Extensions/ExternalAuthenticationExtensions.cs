@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
@@ -5,6 +6,8 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OAuth;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 
 namespace OCID.Api.Extensions;
@@ -13,6 +16,12 @@ public static class ExternalAuthenticationExtensions
 {
     public const string ApplicationCookieScheme = "ocid-cookie";
     public const string ExternalCookieScheme = "ocid-external-cookie";
+
+    public static string FrontendUrl(IConfiguration configuration)
+    {
+        var url = configuration["Auth:FrontendUrl"];
+        return string.IsNullOrWhiteSpace(url) ? "http://localhost:5173" : url.TrimEnd('/');
+    }
 
     public static IServiceCollection AddExternalAuthentication(
         this IServiceCollection services,
@@ -62,18 +71,35 @@ public static class ExternalAuthenticationExtensions
                 options.SlidingExpiration = false;
             });
 
+        var frontendUrl = FrontendUrl(configuration);
+
         var google = configuration.GetSection("Authentication:Google");
         if (IsConfigured(google))
             services.AddAuthentication().AddOpenIdConnect("google", options =>
-                ConfigureOpenIdConnect(options, google, ExternalCookieScheme, "/signin-google",
-                    "https://accounts.google.com", "openid", "profile", "email", "offline_access"));
+            {
+                // Google rejects the "offline_access" scope; it uses access_type=offline instead.
+                ConfigureOpenIdConnect(options, google, cookieSecurePolicy, frontendUrl, "/signin-google",
+                    "https://accounts.google.com", "openid", "profile", "email");
+                options.Events.OnRedirectToIdentityProvider = context =>
+                {
+                    context.ProtocolMessage.SetParameter("access_type", "offline");
+                    return Task.CompletedTask;
+                };
+            });
 
         var microsoft = configuration.GetSection("Authentication:Microsoft");
         if (IsConfigured(microsoft))
             services.AddAuthentication().AddOpenIdConnect("microsoft", options =>
-                ConfigureOpenIdConnect(options, microsoft, ExternalCookieScheme, "/signin-microsoft",
-                    "https://login.microsoftonline.com/common/v2.0", "openid", "profile", "email",
-                    "offline_access"));
+            {
+                var tenant = string.IsNullOrWhiteSpace(microsoft["TenantId"]) ? "common" : microsoft["TenantId"]!;
+                ConfigureOpenIdConnect(options, microsoft, cookieSecurePolicy, frontendUrl, "/signin-microsoft",
+                    $"https://login.microsoftonline.com/{tenant}/v2.0", "openid", "profile", "email",
+                    "offline_access");
+
+                // Multi-tenant endpoints publish a templated issuer, while each token carries its own tenant id.
+                if (tenant is "common" or "organizations" or "consumers")
+                    options.TokenValidationParameters.IssuerValidator = ValidateMicrosoftIssuer;
+            });
 
         var github = configuration.GetSection("Authentication:GitHub");
         if (IsConfigured(github))
@@ -92,7 +118,13 @@ public static class ExternalAuthenticationExtensions
                 options.Scope.Add("user:email");
                 options.ClaimActions.MapJsonKey(ClaimTypes.NameIdentifier, "id");
                 options.ClaimActions.MapJsonKey(ClaimTypes.Name, "name");
-                options.Events.OnCreatingTicket = AddVerifiedGitHubEmailAsync;
+                ConfigureCorrelationCookie(options.CorrelationCookie, cookieSecurePolicy);
+                options.Events.OnCreatingTicket = async context =>
+                {
+                    await AddGitHubUserAsync(context);
+                    await AddVerifiedGitHubEmailAsync(context);
+                };
+                options.Events.OnRemoteFailure = context => RedirectOnFailure(context, frontendUrl);
             });
 
         services.AddAuthorization();
@@ -112,17 +144,23 @@ public static class ExternalAuthenticationExtensions
     private static void ConfigureOpenIdConnect(
         OpenIdConnectOptions options,
         IConfigurationSection configuration,
-        string signInScheme,
+        CookieSecurePolicy cookieSecurePolicy,
+        string frontendUrl,
         string callbackPath,
         string authority,
         params string[] scopes)
     {
-        options.SignInScheme = signInScheme;
+        options.SignInScheme = ExternalCookieScheme;
         options.ClientId = configuration["ClientId"]!;
         options.ClientSecret = configuration["ClientSecret"]!;
         options.CallbackPath = callbackPath;
         options.Authority = authority;
         options.ResponseType = OpenIdConnectResponseType.Code;
+        // A GET callback lets the correlation and nonce cookies stay SameSite=Lax (works on http://localhost).
+        options.ResponseMode = OpenIdConnectResponseMode.Query;
+        ConfigureCorrelationCookie(options.CorrelationCookie, cookieSecurePolicy);
+        ConfigureCorrelationCookie(options.NonceCookie, cookieSecurePolicy);
+        options.Events.OnRemoteFailure = context => RedirectOnFailure(context, frontendUrl);
         options.UsePkce = true;
         options.SaveTokens = true;
         options.GetClaimsFromUserInfoEndpoint = true;
@@ -132,6 +170,56 @@ public static class ExternalAuthenticationExtensions
         options.ClaimActions.MapUniqueJsonKey(ClaimTypes.Email, "email");
         options.ClaimActions.MapUniqueJsonKey(ClaimTypes.Name, "name");
         options.ClaimActions.MapUniqueJsonKey("email_verified", "email_verified");
+    }
+
+    private static void ConfigureCorrelationCookie(CookieBuilder cookie, CookieSecurePolicy securePolicy)
+    {
+        cookie.SameSite = SameSiteMode.Lax;
+        cookie.SecurePolicy = securePolicy;
+    }
+
+    private static string ValidateMicrosoftIssuer(
+        string issuer,
+        SecurityToken token,
+        TokenValidationParameters parameters)
+    {
+        if (token is JsonWebToken jwt
+            && jwt.TryGetPayloadValue<string>("tid", out var tenantId)
+            && Guid.TryParse(tenantId, out _)
+            && issuer == $"https://login.microsoftonline.com/{tenantId}/v2.0")
+            return issuer;
+
+        throw new SecurityTokenInvalidIssuerException("Unexpected Microsoft token issuer.");
+    }
+
+    // The provider refused or the user cancelled: send the browser back to the front-end.
+    private static Task RedirectOnFailure(RemoteFailureContext context, string frontendUrl)
+    {
+        context.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>()
+            .CreateLogger(typeof(ExternalAuthenticationExtensions))
+            .LogWarning(context.Failure, "External authentication failed");
+
+        var linking = context.Properties?.Items.TryGetValue("ocid:flow", out var flow) == true && flow == "link";
+        context.Response.Redirect(linking
+            ? $"{frontendUrl}/connectors?external=link-failed"
+            : $"{frontendUrl}/signin?error=external_failed");
+        context.HandleResponse();
+        return Task.CompletedTask;
+    }
+
+    // The generic OAuth handler does not read UserInformationEndpoint on its own.
+    private static async Task AddGitHubUserAsync(OAuthCreatingTicketContext context)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, context.Options.UserInformationEndpoint);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", context.AccessToken);
+        request.Headers.Accept.ParseAdd("application/vnd.github+json");
+        request.Headers.UserAgent.ParseAdd("OCID");
+
+        using var response = await context.Backchannel.SendAsync(request, context.HttpContext.RequestAborted);
+        response.EnsureSuccessStatusCode();
+
+        using var user = JsonDocument.Parse(await response.Content.ReadAsStringAsync(context.HttpContext.RequestAborted));
+        context.RunClaimActions(user.RootElement);
     }
 
     private static async Task AddVerifiedGitHubEmailAsync(OAuthCreatingTicketContext context)

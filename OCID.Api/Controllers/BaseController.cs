@@ -100,6 +100,9 @@ public abstract class BaseController : ControllerBase
         var email = principal.FindFirstValue(ClaimTypes.Email)
                     ?? principal.FindFirstValue("email")
                     ?? principal.FindFirstValue("preferred_username");
+        // Never create an account from an address the provider says it has not verified.
+        if (string.Equals(principal.FindFirstValue("email_verified"), "false", StringComparison.OrdinalIgnoreCase))
+            email = null;
         DateTimeOffset? expiresAt = DateTimeOffset.TryParse(properties.GetTokenValue("expires_at"), out var expiry)
             ? expiry
             : null;
