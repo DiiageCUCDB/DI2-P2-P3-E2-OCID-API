@@ -84,7 +84,8 @@ try
         var seedApp = config.GetSection("Seed:Application").Get<SeedApplicationOptions>();
 
         // Create/update the schema first, in every environment
-        await context.Database.MigrateAsync();
+        var strategy = context.Database.CreateExecutionStrategy();
+await strategy.ExecuteAsync(() => context.Database.MigrateAsync());
 
         // Scopes, roles, overlord and the configured application run everywhere (idempotent).
         // Fake users and apps only run with --seed.
