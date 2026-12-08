@@ -19,7 +19,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Controllers / Kestrel pour les tests de routage (RolesEndpointTests) -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\OCID.Api\OCID.Api.csproj" />
+    <ProjectReference Include="..\OCID.Application.Tests\OCID.Application.Tests.csproj" />
     <ProjectReference Include="..\OCID.Domain\OCID.Domain.csproj" />
     <ProjectReference Include="..\OCID.Application\OCID.Application.csproj" />
   </ItemGroup>

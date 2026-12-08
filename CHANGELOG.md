@@ -1,3 +1,49 @@
+# [1.1.0](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/compare/v1.0.1...v1.1.0) (2026-12-08)
+
+
+### Bug Fixes
+
+* **applications:** only map real concurrency and duplicate-link races to 409 on update ([e8a9585](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/e8a95856cb1c8cec0311b742dce746bb075a16d9))
+* **applications:** retry a duplicate scope link only when every added scope still exists ([854efe3](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/854efe38a9697771cd2e3ed024989720e64c5bf0))
+* **applications:** retry only on a provider-confirmed duplicate key on ApplicationScopes ([7cf033e](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/7cf033e2439d6141790cecc551f586b5fceed65c))
+* **applications:** return 409 when update retries are exhausted, 404 if deleted after save ([ff73f5c](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/ff73f5c108fd9f7c6105d7a697fc1fa04da74f62))
+* build missing messaging ([16d5d1f](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/16d5d1f6981f6d364b0fedf643e4f2dc4efbc239))
+* build missing messaging ([b337dce](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/b337dce078d2f8fff9418796b539ae4860d9741f))
+* env ([240a87e](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/240a87e56d772d962101ed7f7a5c242a0e786daa))
+* fix user's tests ([598d781](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/598d7818a4e308ef8c15eb1ed48e02ca13cdda26))
+* launch ([594152f](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/594152f9d87fc8b5ab0f52754bd0e151f5a31787))
+* logs ([d4c7e5b](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/d4c7e5be3a8443af4b4c18d47d3c47b9d571b76f))
+* nlog ([67c21f5](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/67c21f52831b39b67f5c01967b6dc0d85e92c3aa))
+* **PageQuery:** constructor parameters now match the property types ([8f76ab4](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/8f76ab4974eaa94c2dcd7c6339f43b187d8e0c37))
+* revert workflows like main ([9294109](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/9294109d98a51b839f77ef8394f0d2e4f717afe2))
+* security issue duplicate and race condition ([a9011b4](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/a9011b4e68387dd86ad13ab1541de42b015d2d37))
+* testing exception ([8c590a2](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/8c590a22b59ce5e1e1c31e128376b41d2c9f77cd))
+
+
+### Features
+
+* add Application CRUD with scopes, redirect URIs and client secrets ([ecfdb8e](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/ecfdb8ea088c024df176555643f50321d667fbbf))
+* add audit log querying and retrieval ([ccf5e18](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/ccf5e182ac1e7f4e2d6bce26c5363bf7bed444b1))
+* add audit log querying and retrieval ([9f85046](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/9f85046d7a7221939f3e46314c0b00dd6200a2e9))
+* add configurable rate limiting ([e204b1e](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/e204b1ed3d3219a069d072004682e5dfbf75e463))
+* add configurable rate limiting ([6f1b348](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/6f1b348560055e9450391ed90b7a6618ec70270f))
+* add log querying and retrieval ([a7d4074](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/a7d4074beed225c9609d153a9386c0fbc42cfefb))
+* add log querying and retrieval ([4ac2dd5](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/4ac2dd5b43e502ea8d6b71aef86b08d5eff27898))
+* added db schema ([306a019](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/306a0193c659356e78419a60d35db5d51475b394))
+* added dto query ([50567c0](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/50567c04b5748cbcdb45d4f471a38da502d12eeb))
+* configure frontend CORS origins ([b80f3e4](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/b80f3e4540e236525b575319f1984894d5e1b1e6))
+* configure frontend CORS origins ([6f0cdc4](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/6f0cdc4fcf7a6df5a06847d3f59add81e314f349))
+* init database ([68a417c](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/68a417cd6aca7652c303b98c5bbe29d956e28680))
+* init redis client ([64e395a](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/64e395a47e3dc8f33382276c4d38fc55bf968122))
+* init redis client ([c77419d](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/c77419dd698d867f43f0a53edccd68637800f8f1))
+* IRoleRepository / RoleRepository (Infrastructure). ([3e6e0f4](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/3e6e0f47364f32de6d2ce8cbd859e0e3e233aa73))
+* logger ([1ab08d7](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/1ab08d7d5f53b212c4133fa6ab7b9aac9a293fbb))
+* RoleDto and SaveRoleRequest DTOs (Domain); scopes are referenced by name. ([4eb837c](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/4eb837c629c3c84da3bcbce85c62d0c3b59c1bee))
+* RolesController extends BaseController: ([f363e46](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/f363e46c82d058a951279fc7b7457b81d8754312))
+* RoleService / IRoleService (Application) with a ServiceResult mapped to ([1c17fe7](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/1c17fe729200b3b3f2911a2d398408045d888e8e))
+* seed ([e7c857b](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/e7c857bde98e54ea21c7db3e1438986b61554258))
+* Tests: RoleService (Application.Tests), controller and a real QUERY ([5a8d6dc](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/5a8d6dcf3b304ba14400d8c740944d1e49508d11))
+
 ## [1.0.1](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/compare/v1.0.0...v1.0.1) (2026-12-02)
 
 
