@@ -3,10 +3,9 @@ obj/
 .vs/
 .idea/
 *.user
-appsettings.Production.json
 *.db
 *.db-shm
 *.db-wal
 .env
-secrets/firebase.json
+!.env.example
 logs/
