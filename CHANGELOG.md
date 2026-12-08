@@ -1,3 +1,10 @@
+# [1.2.0](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/compare/v1.1.1...v1.2.0) (2026-12-08)
+
+
+### Features
+
+* configure OpenAPI server URLs ([dc87415](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/dc8741567fb0f67df4936a5d8ee3ebeeb3b7067e))
+
 ## [1.1.1](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/compare/v1.1.0...v1.1.1) (2026-12-08)
 
 
