@@ -282,6 +282,44 @@ namespace OCID.Infrastructure.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("OCID.Infrastructure.Entities.UserApplicationMfa", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ConfiguredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("FailedAttempts")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("FirstConnexion")
+                        .HasColumnType("bit");
+
+                    b.Property<long>("LastUsedTimeStep")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("PendingSecretEncrypted")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("SecretEncrypted")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "ApplicationId")
+                        .IsUnique();
+
+                    b.ToTable("UserApplicationMfas");
+                });
+
             modelBuilder.Entity("OCID.Infrastructure.Entities.UserRole", b =>
                 {
                     b.Property<Guid>("UserId")

@@ -23,6 +23,7 @@ public class AppDbContext : DbContext
     public DbSet<ApplicationRedirectUri> ApplicationRedirectUris => Set<ApplicationRedirectUri>();
     public DbSet<Token> Tokens => Set<Token>();
     public DbSet<LogEntry> Logs => Set<LogEntry>();
+    public DbSet<UserApplicationMfa> UserApplicationMfas => Set<UserApplicationMfa>();
 
     /// <summary>
     /// Décrit le modèle de données : clés, colonnes obligatoires, conversion des énumérations en texte et relation incident → notes.
