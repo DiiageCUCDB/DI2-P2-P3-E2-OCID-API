@@ -42,20 +42,6 @@ public sealed class ExternalIdentityController : BaseController
     public IActionResult Link(string provider) => StartExternalFlow(provider, "link");
 
     [Authorize]
-    [HttpGet("me")]
-    public IActionResult Me() => CurrentUserId is { } id
-        ? Ok(new { Id = id, Email = User.FindFirstValue(ClaimTypes.Email) })
-        : Unauthorized();
-
-    [AllowAnonymous]
-    [HttpPost("logout")]
-    public async Task<IActionResult> Logout()
-    {
-        await HttpContext.SignOutAsync(ExternalAuthenticationExtensions.ApplicationCookieScheme);
-        return NoContent();
-    }
-
-    [Authorize]
     [HttpGet("connections")]
     public async Task<IActionResult> GetConnections(CancellationToken cancellationToken)
     {
