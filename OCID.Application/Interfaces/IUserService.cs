@@ -1,4 +1,6 @@
 ﻿using OCID.Domain.Dto;
+using OCID.Application.Common;
+using OCID.Domain.Dto.User;
 using OCID.Infrastructure.Entities;
 
 namespace OCID.Application.Interfaces
@@ -22,21 +24,18 @@ namespace OCID.Application.Interfaces
         Task<User?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// Creates a new user entry and returns its identifier.
+        /// Replaces an existing user's profile details and assigned scopes.
         /// </summary>
-        /// <param name="user">The user you want to add</param>
-        /// <param name="password">The user's password before the hash</param>
+        /// <param name="id">The user identifier.</param>
+        /// <param name="request">The profile and scope values to save.</param>
+        /// <param name="grantedById">The user granting the scopes.</param>
         /// <param name="cancellationToken">The token to cancel the operation, initialized by default</param>
-        /// <returns>The new user's identifier</returns>
-        Task<Guid> CreateAsync(User user, string password, CancellationToken cancellationToken = default);
-
-        /// <summary>
-        /// Updates an existing user entry and returns its identifier.
-        /// </summary>
-        /// <param name="user">The user you want to update</param>
-        /// <param name="cancellationToken">The token to cancel the operation, initialized by default</param>
-        /// <returns>The updated user's identifier</returns>
-        Task<Guid> UpdateAsync(User user, CancellationToken cancellationToken = default);
+        /// <returns>The updated user, or an error result.</returns>
+        Task<ServiceResult<User>> UpdateAsync(
+            Guid id,
+            UpdateUserRequest request,
+            Guid? grantedById,
+            CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Removes a user entry from the database.

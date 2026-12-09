@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 using OCID.Api.Attributes;
 using OCID.Application.Interfaces;
 using OCID.Domain.Dto;
+using OCID.Domain.Dto.User;
 using OCID.Infrastructure.Entities;
 
 namespace OCID.Api.Controllers
@@ -53,32 +54,6 @@ namespace OCID.Api.Controllers
         }
 
         /// <summary>
-        /// Creates a new user in the database.
-        /// </summary>
-        /// <param name="request">The user information to create</param>
-        /// <param name="cancellationToken">The token to cancel the operation</param>
-        /// <returns>The created user</returns>
-        [HttpPost]
-        [ProducesResponseType(typeof(UserDto), StatusCodes.Status201Created)]
-        [ProducesResponseType(StatusCodes.Status409Conflict)]
-        public async Task<ActionResult<UserDto>> CreateAsync([FromBody] CreateUserRequest request, CancellationToken cancellationToken = default)
-        {
-            var user = new User
-            {
-                Email = request.Email,
-                IsOverlord = request.IsOverlord
-            };
-
-            var id = await _userService.CreateAsync(user, request.Password, cancellationToken);
-            await LogAsync("User.Created", ct: cancellationToken);
-
-            var createdUser = await _userService.GetByIdAsync(id, cancellationToken);
-            if (createdUser is null) return Problem("The user was created but could not be retrieved.");
-
-            return CreatedAtRoute("GetUserById", new { id }, MapToDto(createdUser));
-        }
-
-        /// <summary>
         /// Updates an existing user in the database.
         /// </summary>
         /// <param name="id">The identifier of the user to update</param>
@@ -87,18 +62,15 @@ namespace OCID.Api.Controllers
         /// <returns>The updated user</returns>
         [HttpPut("{id:guid}")]
         [ProducesResponseType(typeof(UserDto), StatusCodes.Status200OK)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
-        public async Task<ActionResult<UserDto>> UpdateAsync(Guid id, [FromBody] UpdateUserRequest request,CancellationToken cancellationToken = default)
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<UserDto>> UpdateAsync(Guid id, [FromBody] UpdateUserRequest request, CancellationToken cancellationToken = default)
         {
-            var user = await _userService.GetByIdAsync(id, cancellationToken);
-            if (user is null) return NotFound();
+            var result = await _userService.UpdateAsync(id, request, CurrentUserId, cancellationToken);
+            if (!result.IsSuccess) return ToProblem(result);
 
-            user.Email = request.Email;
-            user.IsOverlord = request.IsOverlord;
-            await _userService.UpdateAsync(user, cancellationToken);
             await LogAsync("User.Updated", ct: cancellationToken);
-
-            return Ok(MapToDto(user));
+            return Ok(MapToDto(result.Value!));
         }
 
         /// <summary>
@@ -131,9 +103,14 @@ namespace OCID.Api.Controllers
             return new UserDto(
                 user.Id,
                 user.Email,
-                user.IsOverlord,
+                user.IsDisabled,
                 user.CreatedAt,
-                user.UpdatedAt);
+                user.UpdatedAt,
+                user.UserScopes
+                    .Where(userScope => userScope.Scope is not null)
+                    .Select(userScope => userScope.Scope.Name)
+                    .Order(StringComparer.Ordinal)
+                    .ToList());
         }
     }
 }

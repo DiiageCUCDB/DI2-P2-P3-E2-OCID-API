@@ -28,6 +28,7 @@ namespace OCID.Infrastructure.Repositories
 
             var total = await source.CountAsync(cancellationToken);
             var items = await source.OrderBy(x => x.Email)
+                .Include(x => x.UserScopes).ThenInclude(x => x.Scope)
                 .Skip(query.Skip)
                 .Take(query.Take)
                 .ToListAsync(cancellationToken);
@@ -38,24 +39,55 @@ namespace OCID.Infrastructure.Repositories
         public async Task<User?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
         {
             await using var db = await _factory.CreateDbContextAsync(cancellationToken);
-            return await db.Users.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+            return await LoadWithScopes(db, id).FirstOrDefaultAsync(cancellationToken);
         }
 
-        public async Task<User> AddAsync(User user, CancellationToken cancellationToken = default)
+        public async Task<IReadOnlyList<Scope>> GetScopesByNamesAsync(
+            IReadOnlyCollection<string> names, CancellationToken cancellationToken = default)
         {
             await using var db = await _factory.CreateDbContextAsync(cancellationToken);
-            db.Users.Add(user);
-            await db.SaveChangesAsync(cancellationToken);
-            return user;
+            if (names.Count == 0) return [];
+
+            return await db.Scopes.AsNoTracking().Where(scope => names.Contains(scope.Name)).ToListAsync(cancellationToken);
         }
 
-        public async Task<User> UpdateAsync(User user, CancellationToken cancellationToken = default)
+        public async Task<User?> UpdateAsync(
+            Guid id,
+            string email,
+            bool isDisabled,
+            IReadOnlyCollection<Guid> scopeIds,
+            Guid? grantedById,
+            CancellationToken cancellationToken = default)
         {
             await using var db = await _factory.CreateDbContextAsync(cancellationToken);
+            var user = await db.Users
+                .Include(x => x.UserScopes)
+                .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+            if (user is null) return null;
+
+            user.Email = email;
+            user.IsDisabled = isDisabled;
             user.UpdatedAt = DateTimeOffset.UtcNow;
-            db.Users.Update(user);
+
+            var requestedScopeIds = scopeIds.ToHashSet();
+            var toRemove = user.UserScopes.Where(userScope => !requestedScopeIds.Contains(userScope.ScopeId)).ToList();
+            db.UserScopes.RemoveRange(toRemove);
+
+            var existingScopeIds = user.UserScopes.Select(userScope => userScope.ScopeId).ToHashSet();
+            foreach (var scopeId in requestedScopeIds.Where(scopeId => !existingScopeIds.Contains(scopeId)))
+            {
+                db.UserScopes.Add(new UserScope
+                {
+                    UserId = user.Id,
+                    ScopeId = scopeId,
+                    GrantedById = grantedById,
+                    GrantedAt = DateTimeOffset.UtcNow
+                });
+            }
+
             await db.SaveChangesAsync(cancellationToken);
-            return user;
+            db.ChangeTracker.Clear();
+            return await LoadWithScopes(db, id).FirstOrDefaultAsync(cancellationToken);
         }
 
         public async Task RemoveAsync(Guid id, CancellationToken cancellationToken = default)
@@ -68,5 +100,11 @@ namespace OCID.Infrastructure.Repositories
             db.Users.Remove(user);
             await db.SaveChangesAsync(cancellationToken);
         }
+
+        private static IQueryable<User> LoadWithScopes(AppDbContext db, Guid id) =>
+            db.Users
+                .AsNoTracking()
+                .Include(user => user.UserScopes).ThenInclude(userScope => userScope.Scope)
+                .Where(user => user.Id == id);
     }
 }

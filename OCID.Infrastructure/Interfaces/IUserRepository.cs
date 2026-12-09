@@ -24,21 +24,27 @@ namespace OCID.Infrastructure.Interfaces
         /// <returns>The user if found, otherwise null</returns>
         Task<User?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
-        /// <summary>
-        /// Adds a new user in the database.
-        /// </summary>
-        /// <param name="user">The user you want to add</param>
-        /// <param name="cancellationToken">The token to cancel the operation, initialized by default</param>
-        /// <returns>The user saved in the database</returns>
-        Task<User> AddAsync(User user, CancellationToken cancellationToken = default);
+        /// <summary>Returns the scopes whose names appear in <paramref name="names"/>.</summary>
+        Task<IReadOnlyList<Scope>> GetScopesByNamesAsync(
+            IReadOnlyCollection<string> names, CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// Updates a user who's already in the database.
+        /// Replaces a user's profile data and assigned scopes.
         /// </summary>
-        /// <param name="user">The user you want to update</param>
+        /// <param name="id">The user identifier.</param>
+        /// <param name="email">The user's email.</param>
+        /// <param name="isDisabled">Whether the account is disabled.</param>
+        /// <param name="scopeIds">The identifiers of scopes to assign.</param>
+        /// <param name="grantedById">The user granting the scopes.</param>
         /// <param name="cancellationToken">The token to cancel the operation, initialized by default</param>
-        /// <returns>The user modified in the database</returns>
-        Task<User> UpdateAsync(User user, CancellationToken cancellationToken = default);
+        /// <returns>The updated user, or null if it does not exist.</returns>
+        Task<User?> UpdateAsync(
+            Guid id,
+            string email,
+            bool isDisabled,
+            IReadOnlyCollection<Guid> scopeIds,
+            Guid? grantedById,
+            CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Removes a user from the database.

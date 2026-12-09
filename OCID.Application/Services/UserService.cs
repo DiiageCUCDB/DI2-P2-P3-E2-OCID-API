@@ -1,8 +1,9 @@
-﻿using OCID.Application.Interfaces;
+﻿using OCID.Application.Common;
+using OCID.Application.Interfaces;
 using OCID.Domain.Dto;
 using OCID.Infrastructure.Entities;
 using OCID.Infrastructure.Interfaces;
-using OCID.Infrastructure.Security;
+using OCID.Domain.Dto.User;
 
 namespace OCID.Application.Services
 {
@@ -25,17 +26,36 @@ namespace OCID.Application.Services
             return await _userRepository.GetByIdAsync(id, cancellationToken);
         }
 
-        public async Task<Guid> CreateAsync(User user, string password, CancellationToken cancellationToken = default)
+        public async Task<ServiceResult<User>> UpdateAsync(
+            Guid id,
+            UpdateUserRequest request,
+            Guid? grantedById,
+            CancellationToken cancellationToken = default)
         {
-            user.PasswordHash = PasswordHasher.Hash(password);
-            var created = await _userRepository.AddAsync(user, cancellationToken);
-            return created.Id;
-        }
+            if (await _userRepository.GetByIdAsync(id, cancellationToken) is null)
+                return ServiceResult<User>.NotFound($"User '{id}' not found.");
 
-        public async Task<Guid> UpdateAsync(User user, CancellationToken cancellationToken = default)
-        {
-            var updated = await _userRepository.UpdateAsync(user, cancellationToken);
-            return updated.Id;
+            var scopeNames = (request.Scopes ?? [])
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .Select(name => name.Trim())
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
+            var scopes = await _userRepository.GetScopesByNamesAsync(scopeNames, cancellationToken);
+            var unknownScopes = scopeNames.Except(scopes.Select(scope => scope.Name), StringComparer.Ordinal).ToList();
+            if (unknownScopes.Count > 0)
+                return ServiceResult<User>.Invalid($"Unknown scope(s): {string.Join(", ", unknownScopes)}.");
+
+            var updated = await _userRepository.UpdateAsync(
+                id,
+                request.Email,
+                request.IsDisabled,
+                scopes.Select(scope => scope.Id).ToList(),
+                grantedById,
+                cancellationToken);
+
+            return updated is null
+                ? ServiceResult<User>.NotFound($"User '{id}' not found.")
+                : ServiceResult<User>.Ok(updated);
         }
 
         public async Task RemoveAsync(User user, CancellationToken cancellationToken = default)

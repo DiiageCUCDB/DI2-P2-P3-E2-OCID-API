@@ -1,6 +1,8 @@
 ﻿using Bogus;
+using OCID.Application.Common;
 using OCID.Application.Services;
 using OCID.Domain.Dto;
+using OCID.Domain.Dto.User;
 using OCID.Infrastructure.Entities;
 using OCID.Infrastructure.Tests.FakeRepository;
 
@@ -20,7 +22,7 @@ public class UserServiceTests
         _userFaker = new Faker<User>()
             .RuleFor(x => x.Email, f => f.Internet.Email())
             .RuleFor(x => x.PasswordHash, f => f.Random.Hash())
-            .RuleFor(x => x.IsOverlord, f => f.Random.Bool());
+            .RuleFor(x => x.IsDisabled, f => f.Random.Bool());
     }
 
     [Fact]
@@ -72,37 +74,41 @@ public class UserServiceTests
     }
 
     [Fact]
-    public async Task CreateAsync_ShouldAddUserAndReturnId()
-    {
-        // Arrange
-        var user = _userFaker.Generate();
-
-        // Act
-        var result = await _userService.CreateAsync(user, "test");
-
-        // Assert
-        Assert.Equal(user.Id, result);
-        Assert.Contains(_userRepository.Users, x => x.Id == user.Id);
-    }
-
-    [Fact]
-    public async Task UpdateAsync_ShouldUpdateUserAndReturnId()
+    public async Task UpdateAsync_ShouldReplaceUserDetailsAndScopes()
     {
         // Arrange
         var user = _userFaker.Generate();
         await _userRepository.AddAsync(user);
-
-        var updatedEmail = "updated@example.com";
-        user.Email = updatedEmail;
+        var scope = new Scope { Name = "openid" };
+        _userRepository.Scopes.Add(scope);
+        var request = new UpdateUserRequest("updated@example.com", !user.IsDisabled, ["openid"]);
 
         // Act
-        var result = await _userService.UpdateAsync(user);
+        var result = await _userService.UpdateAsync(user.Id, request, Guid.NewGuid());
 
         // Assert
-        Assert.Equal(user.Id, result);
-        Assert.Contains(
-            _userRepository.Users,
-            x => x.Email == updatedEmail);
+        Assert.Equal(ResultStatus.Ok, result.Status);
+        Assert.Equal(request.Email, result.Value!.Email);
+        Assert.Equal(request.IsDisabled, result.Value.IsDisabled);
+        Assert.Equal("openid", Assert.Single(result.Value.UserScopes).Scope.Name);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_WithUnknownScope_ShouldReturnInvalidWithoutChangingUser()
+    {
+        var user = _userFaker.Generate();
+        await _userRepository.AddAsync(user);
+
+        // Act
+        var result = await _userService.UpdateAsync(
+            user.Id,
+            new UpdateUserRequest("updated@example.com", !user.IsDisabled, ["unknown"]),
+            null);
+
+        // Assert
+        Assert.Equal(ResultStatus.Invalid, result.Status);
+        Assert.Equal(user.Email, _userRepository.Users.Single().Email);
+        Assert.Empty(_userRepository.Users.Single().UserScopes);
     }
 
     [Fact]

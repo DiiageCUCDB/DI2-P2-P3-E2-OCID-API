@@ -56,13 +56,13 @@ namespace OCID.Infrastructure.Tests
             {
                 Email = "test@example.com",
                 PasswordHash = "hashed-password",
-                IsOverlord = true
+                IsDisabled = true
             };
 
             // Assert
             Assert.Equal("test@example.com", user.Email);
             Assert.Equal("hashed-password", user.PasswordHash);
-            Assert.True(user.IsOverlord);
+            Assert.True(user.IsDisabled);
         }
 
         [Fact]
