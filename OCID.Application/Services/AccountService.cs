@@ -1,14 +1,14 @@
 using OCID.Application.Common;
 using OCID.Application.Interfaces;
-using OCID.Domain.Dto;
+using OCID.Domain.Dto.Account;
 
 namespace OCID.Application.Services;
 
-public class MeService : IMeService
+public class AccountService : IAccountService
 {
     private readonly IAuthService _auth;
 
-    public MeService(IAuthService auth) {
+    public AccountService(IAuthService auth) {
         _auth = auth;
     }
 

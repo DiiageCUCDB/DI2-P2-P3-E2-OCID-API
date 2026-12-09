@@ -1,16 +1,16 @@
 using Microsoft.AspNetCore.Mvc;
 using OCID.Application.Interfaces;
-using OCID.Domain.Dto;
+using OCID.Domain.Dto.Account;
 
 namespace OCID.Api.Controllers;
 
-[Route("api/auth")]
+[Route("api/[controller]")]
 [Produces("application/json")]
-public class MeController : BaseController
+public class AccountController : BaseController
 {
-    private readonly IMeService _me;
+    private readonly IAccountService _me;
 
-    public MeController(IMeService me, ILogService logs) : base(logs) => _me = me;
+    public AccountController(IAccountService me, ILogService logs) : base(logs) => _me = me;
 
     [HttpGet("me")]
     [ProducesResponseType<MeDto>(StatusCodes.Status200OK)]
