@@ -20,6 +20,11 @@ namespace OCID.Application.Tests.FakeService
             return Task.FromResult(_users.FirstOrDefault(x => x.Id == id));
         }
 
+        public Task<User?> GetByIdWithPermissionsAsync(Guid id, CancellationToken cancellationToken = default)
+        {
+            return GetByIdAsync(id, cancellationToken);
+        }
+
         public Task<Guid> CreateAsync(User user, string password, CancellationToken cancellationToken = default)
         {
             user.PasswordHash = PasswordHasher.Hash(password);

@@ -13,6 +13,7 @@ public class AppDbContext : DbContext
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
 
     public DbSet<User> Users => Set<User>();
+    public DbSet<ExternalIdentity> ExternalIdentities => Set<ExternalIdentity>();
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<Scope> Scopes => Set<Scope>();
     public DbSet<RoleScope> RoleScopes => Set<RoleScope>();

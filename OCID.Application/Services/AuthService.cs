@@ -1,4 +1,5 @@
 using OCID.Application.Interfaces;
+using OCID.Infrastructure.Interfaces;
 using OCID.Application.Services.Authentication;
 using OCID.Domain.Dto;
 using OCID.Infrastructure.Entities;
