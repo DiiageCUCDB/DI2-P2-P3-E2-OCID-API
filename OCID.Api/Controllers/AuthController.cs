@@ -87,14 +87,14 @@ public sealed class AuthController : BaseController
             // The session must still belong to the user who started the link.
             external.Properties.Items.TryGetValue("ocid:user", out var expectedUser);
             if (CurrentUserId is not { } currentUser || currentUser.ToString() != expectedUser)
-                return Redirect($"{frontend}/connectors?external=link-failed");
+                return Redirect($"{frontend}/account/security?external=link-failed");
 
             var outcome = await _identity.LinkExternalAsync(currentUser, profile, cancellationToken);
             if (outcome != ExternalAuthOutcome.Succeeded)
-                return Redirect($"{frontend}/connectors?external=link-failed");
+                return Redirect($"{frontend}/account/security?external=link-failed");
 
             await LogAsync("external.linked", currentUser, ct: cancellationToken);
-            return Redirect($"{frontend}/connectors?external=linked-{provider}");
+            return Redirect($"{frontend}/account/security?external=linked-{provider}");
         }
 
         var result = await _identity.SignInOrCreateExternalAsync(profile, cancellationToken);
@@ -116,6 +116,6 @@ public sealed class AuthController : BaseController
             ExternalAuthenticationExtensions.ApplicationCookieScheme, new ClaimsPrincipal(identity));
 
         await LogAsync("external.signed_in", userId, ct: cancellationToken);
-        return Redirect($"{frontend}/connectors");
+        return Redirect($"{frontend}/account/security");
     }
 }
