@@ -18,7 +18,7 @@ public static class AppServicesExtensions
         services.AddScoped<IUserService, UserService>();
         services.AddScoped<IUserScopeService, UserScopeService>();
         services.AddScoped<IAuthService, AuthService>();
-        services.AddScoped<IMeService, MeService>();
+        services.AddScoped<IAccountService, AccountService>();
         services.AddScoped<IExternalIdentityService, ExternalIdentityService>();
         return services;
     }
