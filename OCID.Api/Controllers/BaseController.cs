@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
 using OCID.Application.Common;
 using OCID.Application.Interfaces;
-using OCID.Domain.Dto.Auth;
+using OCID.Domain.Dto.ExternalIdentity;
+
+//using OCID.Domain.Dto.Auth;
 
 namespace OCID.Api.Controllers;
 

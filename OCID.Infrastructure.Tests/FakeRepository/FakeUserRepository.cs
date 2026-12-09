@@ -30,6 +30,11 @@ namespace OCID.Infrastructure.Tests.FakeRepository
             return Task.FromResult(Users.FirstOrDefault(x => x.Id == id));
         }
 
+        public Task<User?> GetByIdWithPermissionsAsync(Guid id, CancellationToken cancellationToken = default)
+        {
+            return GetByIdAsync(id, cancellationToken);
+        }
+
         public Task<User> AddAsync(User user, CancellationToken cancellationToken = default)
         {
             Users.Add(user);

@@ -24,6 +24,9 @@ namespace OCID.Infrastructure.Interfaces
         /// <returns>The user if found, otherwise null</returns>
         Task<User?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
+        /// <summary>Retrieves a user with direct and role-granted scopes loaded.</summary>
+        Task<User?> GetByIdWithPermissionsAsync(Guid id, CancellationToken cancellationToken = default);
+
         /// <summary>
         /// Adds a new user in the database.
         /// </summary>

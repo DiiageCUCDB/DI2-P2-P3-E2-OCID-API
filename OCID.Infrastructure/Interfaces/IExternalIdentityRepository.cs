@@ -1,4 +1,4 @@
-using OCID.Domain.Dto.Auth;
+using OCID.Domain.Dto.ExternalIdentity;
 
 namespace OCID.Infrastructure.Interfaces;
 

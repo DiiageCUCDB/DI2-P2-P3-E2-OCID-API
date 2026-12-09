@@ -1,5 +1,5 @@
 using OCID.Application.Interfaces;
-using OCID.Domain.Dto.Auth;
+using OCID.Domain.Dto.ExternalIdentity;
 using OCID.Infrastructure.Interfaces;
 
 namespace OCID.Application.Services;
