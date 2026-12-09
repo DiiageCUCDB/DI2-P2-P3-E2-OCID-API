@@ -13,6 +13,7 @@ public static class AppServicesExtensions
     public static IServiceCollection AddAppServices(this IServiceCollection services)
     {
         services.AddScoped<ILogService, LogService>();
+        services.AddScoped<IScopeService, ScopeService>();
         return services;
     }
 }
