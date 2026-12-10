@@ -7,6 +7,7 @@ using OCID.Application.Interfaces;
 using OCID.Domain.Dto;
 using OCID.Domain.Dto.Auth;
 using OCID.Domain.Dto.ExternalIdentity;
+using OCID.Domain.Dto.Passkeys;
 //using OCID.Domain.Dto.Auth;
 
 namespace OCID.Api.Controllers;
@@ -20,17 +21,20 @@ public sealed class AuthController : BaseController
 {
     private readonly IAuthService _auth;
     private readonly IExternalIdentityService _identity;
+    private readonly IPasskeyService _passkeys;
     private readonly IConfiguration _configuration;
     private string MfaToken => Request.Headers.Authorization.ToString().Replace("Bearer ", "");
 
     public AuthController(
         IAuthService auth,
         IExternalIdentityService identity,
+        IPasskeyService passkeys,
         IConfiguration configuration,
         ILogService logs) : base(logs)
     {
         _auth = auth;
         _identity = identity;
+        _passkeys = passkeys;
         _configuration = configuration;
     }
 
@@ -65,6 +69,70 @@ public sealed class AuthController : BaseController
     [HttpPost("2mfa/verify")]
     public async Task<IActionResult> Verify(CodeRequest r) =>
         await _auth.VerifyAsync(MfaToken, r.Code) ? Ok() : Unauthorized();
+
+    /// <summary>Démarre l'ajout d'une passkey au compte connecté : renvoie le challenge à faire signer.</summary>
+    [Authorize]
+    [HttpPost("passkey/register/options")]
+    [ProducesResponseType<PasskeyOptionsDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<PasskeyOptionsDto>> PasskeyRegisterOptions(CancellationToken cancellationToken)
+    {
+        if (CurrentUserId is not { } userId) return Unauthorized();
+        Response.Headers.CacheControl = "no-store";
+        return ToActionResult(await _passkeys.BeginRegistrationAsync(userId, cancellationToken));
+    }
+
+    /// <summary>Vérifie la réponse de l'appareil et enregistre la passkey.</summary>
+    [Authorize]
+    [HttpPost("passkey/register/verify")]
+    [ProducesResponseType<PasskeyDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<PasskeyDto>> PasskeyRegisterVerify(
+        [FromBody] PasskeyRegistrationRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (CurrentUserId is not { } userId) return Unauthorized();
+
+        var result = await _passkeys.CompleteRegistrationAsync(userId, request, cancellationToken);
+        if (!result.IsSuccess) return ToProblem(result);
+
+        await LogAsync("passkey.registered", userId, ct: cancellationToken);
+        return StatusCode(StatusCodes.Status201Created, result.Value);
+    }
+
+    /// <summary>Démarre une connexion par passkey : renvoie le challenge à faire signer.</summary>
+    [AllowAnonymous]
+    [HttpPost("passkey/login/options")]
+    [ProducesResponseType<PasskeyOptionsDto>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<PasskeyOptionsDto>> PasskeyLoginOptions(CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+        return ToActionResult(await _passkeys.BeginLoginAsync(cancellationToken));
+    }
+
+    /// <summary>Vérifie la signature de l'appareil puis ouvre la session, comme une connexion externe.</summary>
+    [AllowAnonymous]
+    [HttpPost("passkey/login/verify")]
+    [ProducesResponseType<PasskeySignInResult>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<PasskeySignInResult>> PasskeyLoginVerify(
+        [FromBody] PasskeyLoginRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _passkeys.CompleteLoginAsync(request, cancellationToken);
+        if (!result.IsSuccess || result.Value is null)
+        {
+            await LogAsync("passkey.sign_in_failed", ct: cancellationToken);
+            // Toujours 401, sans dire pourquoi : on ne révèle pas si la clé existe.
+            return Problem(detail: result.Error, statusCode: StatusCodes.Status401Unauthorized);
+        }
+
+        await SignInUserAsync(result.Value.UserId, result.Value.Email);
+        await LogAsync("passkey.signed_in", result.Value.UserId, ct: cancellationToken);
+        return Ok(result.Value);
+    }
 
     ///
     /// connecteur
@@ -115,16 +183,22 @@ public sealed class AuthController : BaseController
             return Redirect($"{frontend}/signin?error={error}");
         }
 
-        var identity = new ClaimsIdentity(
-            [
-                new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
-                new Claim(ClaimTypes.Email, result.Email ?? string.Empty),
-            ],
-            ExternalAuthenticationExtensions.ApplicationCookieScheme);
-        await HttpContext.SignInAsync(
-            ExternalAuthenticationExtensions.ApplicationCookieScheme, new ClaimsPrincipal(identity));
+        await SignInUserAsync(userId, result.Email);
 
         await LogAsync("external.signed_in", userId, ct: cancellationToken);
         return Redirect($"{frontend}/account/security");
+    }
+
+    /// <summary>Ouvre la session OCID (cookie) pour un utilisateur déjà authentifié.</summary>
+    private Task SignInUserAsync(Guid userId, string? email)
+    {
+        var identity = new ClaimsIdentity(
+            [
+                new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
+                new Claim(ClaimTypes.Email, email ?? string.Empty),
+            ],
+            ExternalAuthenticationExtensions.ApplicationCookieScheme);
+        return HttpContext.SignInAsync(
+            ExternalAuthenticationExtensions.ApplicationCookieScheme, new ClaimsPrincipal(identity));
     }
 }

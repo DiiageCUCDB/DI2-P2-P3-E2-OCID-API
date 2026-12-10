@@ -22,6 +22,7 @@ public static class AppServicesExtensions
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IAccountService, AccountService>();
         services.AddScoped<IExternalIdentityService, ExternalIdentityService>();
+        services.AddScoped<IPasskeyService, PasskeyService>();
         services.AddSingleton<SecretProtector>();
         services.AddSingleton<MfaTokenService>();
         return services;

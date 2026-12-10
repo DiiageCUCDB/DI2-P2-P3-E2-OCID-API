@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\OCID.Domain\OCID.Domain.csproj" />
+    <ProjectReference Include="..\OCID.Redis\OCID.Redis.csproj" />
   </ItemGroup>
 
   <ItemGroup>
