@@ -23,8 +23,8 @@ public static class DatabaseExtensions
     /// </exception>
     /// <remarks>
     /// <para>
-    /// La fabrique est nécessaire aux services qui ouvrent leur propre contexte, indépendamment de la requête
-    /// (par exemple <c>LogRepository</c>, qui reçoit un <c>IDbContextFactory&lt;AppDbContext&gt;</c>).
+    /// La fabrique est nécessaire aux dépôts qui ouvrent leur propre contexte, indépendamment de la requête
+    /// (par exemple <c>UserRepository</c> et <c>UserScopeRepository</c>).
     /// <c>AddDbContext</c> seul n'enregistre pas cette fabrique.
     /// </para>
     /// <para>
@@ -48,7 +48,13 @@ public static class DatabaseExtensions
                     "ConnectionStrings__DefaultConnection.");
             }
 
-            options.UseSqlServer(connectionString);
+             options.UseSqlServer(connectionString, sqlOptions =>
+{
+    sqlOptions.EnableRetryOnFailure(
+        maxRetryCount: 5,
+        maxRetryDelay: TimeSpan.FromSeconds(10),
+        errorNumbersToAdd: null);
+});            
 
             options.ConfigureWarnings(w =>
                 w.Ignore(RelationalEventId.PendingModelChangesWarning));

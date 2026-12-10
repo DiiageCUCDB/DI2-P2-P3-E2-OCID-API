@@ -15,6 +15,10 @@ public class Role
     [MaxLength(500)]
     public string? Description { get; set; }
 
+    /// <summary>Jeton de concurrence optimiste (rowversion SQL Server), géré par la base.</summary>
+    [Timestamp]
+    public byte[] RowVersion { get; set; } = default!;
+
     public ICollection<RoleScope> RoleScopes { get; set; } = [];
     public ICollection<UserRole> UserRoles { get; set; } = [];
 }

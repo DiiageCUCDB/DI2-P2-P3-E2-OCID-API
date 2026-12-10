@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <PackageReference Include="DotNetEnv" Version="3.2.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.12" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.12" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.15" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.12">
@@ -26,10 +27,7 @@
     <ProjectReference Include="..\OCID.Application\OCID.Application.csproj" />
     <ProjectReference Include="..\OCID.Domain\OCID.Domain.csproj" />
     <ProjectReference Include="..\OCID.Infrastructure\OCID.Infrastructure.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Folder Include="Extensions\" />
+    <ProjectReference Include="..\OCID.Redis\OCID.Redis.csproj" />
   </ItemGroup>
 
 </Project>

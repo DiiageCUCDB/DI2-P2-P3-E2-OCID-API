@@ -42,6 +42,10 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         shell: powershell
         run: |
-          ${{ runner.temp }}\scanner\dotnet-sonarscanner begin /k:"DiiageCUCDB_DI2-P2-P3-E2-OCID-API" /o:"diiagecucdb" /d:sonar.token="${{ secrets.SONAR_TOKEN }}"
+          # Couverture : les tests produisent des rapports OpenCover (coverlet.collector) lus par le scanner.
+          # Les migrations EF Core sont du code généré : exclues du calcul de couverture.
+          ${{ runner.temp }}\scanner\dotnet-sonarscanner begin /k:"DiiageCUCDB_DI2-P2-P3-E2-OCID-API" /o:"diiagecucdb" /d:sonar.token="${{ secrets.SONAR_TOKEN }}" /d:sonar.cs.opencover.reportsPaths="TestResults/**/coverage.opencover.xml" /d:sonar.coverage.exclusions="**/Migrations/**"
           dotnet build
+          dotnet test --no-build --collect:"XPlat Code Coverage;Format=opencover" --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ${{ runner.temp }}\scanner\dotnet-sonarscanner end /d:sonar.token="${{ secrets.SONAR_TOKEN }}"

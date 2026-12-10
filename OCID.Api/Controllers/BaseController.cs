@@ -1,6 +1,11 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
+using OCID.Application.Common;
 using OCID.Application.Interfaces;
+using OCID.Domain.Dto.ExternalIdentity;
+
+//using OCID.Domain.Dto.Auth;
 
 namespace OCID.Api.Controllers;
 
@@ -18,6 +23,13 @@ namespace OCID.Api.Controllers;
 [ApiController]
 public abstract class BaseController : ControllerBase
 {
+    protected static readonly (string Id, string Name)[] Providers =
+    [
+        ("github", "GitHub"),
+        ("microsoft", "Microsoft"),
+        ("google", "Google"),
+    ];
+
     private readonly ILogService _logService;
 
     protected BaseController(ILogService logService) => _logService = logService;
@@ -62,4 +74,51 @@ public abstract class BaseController : ControllerBase
             Logger.LogError(ex, "Failed to write audit log {Event}", eventName);
         }
     }
+
+    protected ActionResult<T> ToActionResult<T>(ServiceResult<T> result) =>
+        result.IsSuccess ? Ok(result.Value) : ToProblem(result);
+
+    protected ObjectResult ToProblem(ServiceResult result)
+    {
+        var status = result.Status switch
+        {
+            ResultStatus.NotFound => StatusCodes.Status404NotFound,
+            ResultStatus.Conflict => StatusCodes.Status409Conflict,
+            _ => StatusCodes.Status400BadRequest,
+        };
+
+        return Problem(detail: result.Error, statusCode: status);
+    }
+
+    protected static ExternalProviderProfile CreateProfile(
+        string provider,
+        ClaimsPrincipal principal,
+        AuthenticationProperties properties)
+    {
+        var subject = principal.FindFirstValue(ClaimTypes.NameIdentifier)
+                      ?? principal.FindFirstValue("sub")
+                      ?? principal.FindFirstValue("id")
+                      ?? string.Empty;
+        var email = principal.FindFirstValue(ClaimTypes.Email)
+                    ?? principal.FindFirstValue("email")
+                    ?? principal.FindFirstValue("preferred_username");
+        // Never create an account from an address the provider says it has not verified.
+        if (string.Equals(principal.FindFirstValue("email_verified"), "false", StringComparison.OrdinalIgnoreCase))
+            email = null;
+        DateTimeOffset? expiresAt = DateTimeOffset.TryParse(properties.GetTokenValue("expires_at"), out var expiry)
+            ? expiry
+            : null;
+
+        return new ExternalProviderProfile(
+            provider,
+            subject,
+            email,
+            principal.FindFirstValue(ClaimTypes.Name) ?? principal.FindFirstValue("name"),
+            properties.GetTokenValue("access_token"),
+            properties.GetTokenValue("refresh_token"),
+            expiresAt,
+            properties.GetTokenValue("scope"));
+    }
+
+    
 }
