@@ -15,6 +15,7 @@ public static class InfraServicesExtensions
     public static IServiceCollection AddInfraServices(this IServiceCollection services)
     {
         services.AddScoped<ILogRepository, LogRepository>();
+        services.AddScoped<IScopeRepository, ScopeRepository>();
         services.AddScoped<IRoleRepository, RoleRepository>();
         services.AddScoped<IApplicationRepository, ApplicationRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
