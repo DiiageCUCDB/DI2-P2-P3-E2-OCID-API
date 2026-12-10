@@ -20,7 +20,6 @@ namespace OCID.Infrastructure.Tests
             Assert.Null(userScope.Scope);
             Assert.Null(userScope.GrantedBy);
             Assert.Null(userScope.GrantedById);
-            Assert.Null(userScope.DeactivatedAt);
         }
 
         [Fact]
@@ -62,24 +61,15 @@ namespace OCID.Infrastructure.Tests
         }
 
         [Fact]
-        public void DeactivatedAt_ShouldBeNullable()
+        public void GrantedAt_ShouldDefaultToCurrentTime()
         {
-            // Arrange
+            var before = DateTimeOffset.UtcNow;
             var userScope = new UserScope();
-            var deactivatedAt = DateTimeOffset.UtcNow;
+            var after = DateTimeOffset.UtcNow;
 
-            // Act
-            userScope.DeactivatedAt = deactivatedAt;
-
-            // Assert
-            Assert.Equal(deactivatedAt, userScope.DeactivatedAt);
-
-            // Act
-            userScope.DeactivatedAt = null;
-
-            // Assert
-            Assert.Null(userScope.DeactivatedAt);
+            Assert.InRange(userScope.GrantedAt, before, after);
         }
+
 
         [Fact]
         public void NavigationProperties_ShouldBeAssignable()
