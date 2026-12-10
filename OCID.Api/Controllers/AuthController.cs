@@ -4,12 +4,15 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using OCID.Api.Extensions;
 using OCID.Application.Interfaces;
+using OCID.Domain.Dto;
 using OCID.Domain.Dto.ExternalIdentity;
 //using OCID.Domain.Dto.Auth;
 
 namespace OCID.Api.Controllers;
 
-/// <summary>Read-only endpoints for audit auth.</summary>
+/// <summary>
+/// Read-only endpoints for audit auth.
+/// </summary>
 [Route("api/[controller]")]
 [Produces("application/json")]
 public sealed class AuthController : BaseController
@@ -17,6 +20,7 @@ public sealed class AuthController : BaseController
     private readonly IAuthService _auth;
     private readonly IExternalIdentityService _identity;
     private readonly IConfiguration _configuration;
+    private string MfaToken => Request.Headers.Authorization.ToString().Replace("Bearer ", "");
 
     public AuthController(
         IAuthService auth,
@@ -29,33 +33,37 @@ public sealed class AuthController : BaseController
         _configuration = configuration;
     }
 
-    ///
-    /// Login
-    ///
+    [HttpPost("login")]
+    public async Task<IActionResult> Login(LoginRequest r)
+    {
+        var res = await _auth.LoginAsync(r);
+        return res is null ? Unauthorized() : Ok(res);
+    }
 
+    /// <summary>
+    /// Première connexion : renvoie l'URI du QR code. Exige le mfaToken en Bearer.
+    /// </summary>
+    /// <returns>L'URI du QR Code généré</returns>
+    [HttpPost("2mfa/setup")]
+    public async Task<IActionResult> Setup()
+    {
+        var uri = await _auth.SetupAsync(MfaToken);
+        return uri is null ? Unauthorized() : Ok(new { otpauthUri = uri });
+    }
 
-    /// Register
-    ///
+    /// <summary>
+    /// Première connexion : valide le premier code et active le MFA.
+    /// </summary>
+    [HttpPost("2mfa/confirm")]
+    public async Task<IActionResult> Confirm(CodeRequest r) =>
+        await _auth.ConfirmAsync(MfaToken, r.Code) ? Ok() : Unauthorized();
 
-
-    ///
-    /// me
-    ///
-
-
-    ///
-    /// refresh
-    ///
-
-
-    ///
-    /// 2mfa
-    ///
-
-
-    ///
-    /// passkey
-    ///
+    /// <summary>
+    /// Connexions suivantes : valide le code TOTP.
+    /// </summary>
+    [HttpPost("2mfa/verify")]
+    public async Task<IActionResult> Verify(CodeRequest r) =>
+        await _auth.VerifyAsync(MfaToken, r.Code) ? Ok() : Unauthorized();
 
     ///
     /// connecteur
