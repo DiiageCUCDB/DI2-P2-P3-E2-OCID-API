@@ -1,0 +1,62 @@
+using OCID.Domain.Dto;
+
+namespace OCID.Application.Interfaces;
+
+/// <summary>
+/// Connexion en deux étapes : mot de passe, puis code TOTP.
+/// </summary>
+public interface IAuthService
+{
+    /// <summary>
+    /// Vérifie email et mot de passe, crée la ligne MFA si elle n'existe pas,
+    /// puis renvoie un mfaToken. Renvoie null si les identifiants ou l'application sont invalides.
+    /// </summary>
+    Task<LoginResult?> LoginAsync(LoginRequest r);
+
+    /// <summary>
+    /// Première connexion seulement. Génère un secret en attente et renvoie l'URI <c>otpauth://</c> à mettre en QR code.
+    /// Renvoie null si le token est invalide ou si le MFA est déjà configuré.
+    /// </summary>
+    Task<string?> SetupAsync(string mfaToken);
+
+    /// <summary>
+    /// Première connexion. Vérifie le premier code, active le secret et passe FirstConnexion à false.
+    /// </summary>
+    Task<bool> ConfirmAsync(string mfaToken, string code);
+
+    /// <summary>
+    /// Connexions suivantes. Vérifie le code contre le secret définitif.
+    /// </summary>
+    Task<bool> VerifyAsync(string mfaToken, string code);
+    ///
+    /// Login
+    ///
+
+
+    /// Register
+    ///
+
+
+    ///
+    /// me
+    ///
+
+
+    ///
+    /// refresh
+    ///
+
+
+    ///
+    /// 2mfa
+    ///
+
+
+    ///
+    /// passkey
+    ///
+
+    ///
+    /// connecteur
+    ///
+}

@@ -1,5 +1,6 @@
 using OCID.Application.Interfaces;
 using OCID.Application.Services;
+using OCID.Application.Services.Authentication;
 
 namespace OCID.Api.Extensions;
 
@@ -17,6 +18,12 @@ public static class AppServicesExtensions
         services.AddScoped<IApplicationService, ApplicationService>();
         services.AddScoped<IUserService, UserService>();
         services.AddScoped<IUserRoleService, UserRoleService>();
+        services.AddScoped<IUserScopeService, UserScopeService>();
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IAccountService, AccountService>();
+        services.AddScoped<IExternalIdentityService, ExternalIdentityService>();
+        services.AddSingleton<SecretProtector>();
+        services.AddSingleton<MfaTokenService>();
         return services;
     }
 }

@@ -34,8 +34,8 @@ try
         options.AddPolicy(CorsPolicyName, policy =>
             policy.WithOrigins(allowedOrigins)
                 .AllowAnyHeader()
-                .AllowAnyMethod());
-        // .AllowCredentials() uniquement si le front envoie des cookies / credentials
+                .AllowAnyMethod()
+                .AllowCredentials());
     });
 
     builder.Services.AddControllers()
@@ -45,6 +45,7 @@ try
                 new System.Text.Json.Serialization.JsonStringEnumConverter(System.Text.Json.JsonNamingPolicy
                     .SnakeCaseUpper));
         });
+    builder.Services.AddJwtAuthentication(builder.Configuration);
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddOpenApi();
     builder.Services.AddSwaggerGen(options =>
@@ -69,6 +70,7 @@ try
 
     // Extensions
     builder.Services.AddDatabase(builder.Configuration);
+    builder.Services.AddExternalAuthentication(builder.Configuration, builder.Environment);
     builder.Services.AddInfraServices();
     builder.Services.AddAppServices();
     builder.Services.AddRedisClient(builder.Configuration);
@@ -110,7 +112,12 @@ await strategy.ExecuteAsync(() => context.Database.MigrateAsync());
 
     app.MapHealthChecks("/health");
 
-    app.UseHttpsRedirection();
+    // En développement le front appelle l'API en http://localhost : une redirection vers https
+    // casserait le préflight CORS et le cookie de session SameSite=Lax.
+    if (!app.Environment.IsDevelopment())
+    {
+        app.UseHttpsRedirection();
+    }
 
     // Après le routage (implicite) et AVANT l'authentification/autorisation :
     // c'est ce middleware qui répond aux requêtes préflight OPTIONS.
