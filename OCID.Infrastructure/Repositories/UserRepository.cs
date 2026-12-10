@@ -38,7 +38,21 @@ namespace OCID.Infrastructure.Repositories
         public async Task<User?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
         {
             await using var db = await _factory.CreateDbContextAsync(cancellationToken);
-            return await db.Users.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+            return await db.Users.AsNoTracking().FirstOrDefaultAsync(user => user.Id == id, cancellationToken);
+        }
+
+        public async Task<User?> GetByIdWithPermissionsAsync(Guid id, CancellationToken cancellationToken = default)
+        {
+            await using var db = await _factory.CreateDbContextAsync(cancellationToken);
+            return await db.Users.AsNoTracking()
+                .AsSplitQuery()
+                .Include(user => user.UserScopes)
+                    .ThenInclude(userScope => userScope.Scope)
+                .Include(user => user.UserRoles)
+                    .ThenInclude(userRole => userRole.Role)
+                        .ThenInclude(role => role.RoleScopes)
+                            .ThenInclude(roleScope => roleScope.Scope)
+                .FirstOrDefaultAsync(user => user.Id == id, cancellationToken);
         }
 
         public async Task<User> AddAsync(User user, CancellationToken cancellationToken = default)
