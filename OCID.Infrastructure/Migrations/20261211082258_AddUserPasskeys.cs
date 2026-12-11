@@ -11,13 +11,6 @@ namespace OCID.Infrastructure.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            // dev's UserApplicationMfa.LockedUntil had no migration yet.
-            migrationBuilder.AddColumn<DateTimeOffset>(
-                name: "LockedUntil",
-                table: "UserApplicationMfas",
-                type: "datetimeoffset",
-                nullable: true);
-
             migrationBuilder.CreateTable(
                 name: "UserPasskeys",
                 columns: table => new
@@ -63,10 +56,6 @@ namespace OCID.Infrastructure.Migrations
         {
             migrationBuilder.DropTable(
                 name: "UserPasskeys");
-
-            migrationBuilder.DropColumn(
-                name: "LockedUntil",
-                table: "UserApplicationMfas");
         }
     }
 }
