@@ -104,6 +104,18 @@ public sealed class AuthController : BaseController
     
     private Task SignInSessionAsync(MfaUser user) => SignInUserAsync(user.UserId, user.Email);
 
+    /// <summary>Ferme la session OCID : supprime le cookie de session. Sans effet si personne n'est connecté.</summary>
+    [AllowAnonymous]
+    [HttpPost("logout")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Logout(CancellationToken cancellationToken)
+    {
+        var userId = CurrentUserId;
+        await HttpContext.SignOutAsync(ExternalAuthenticationExtensions.ApplicationCookieScheme);
+        if (userId is not null) await LogAsync("auth.signed_out", userId, ct: cancellationToken);
+        return NoContent();
+    }
+
     /// <summary>Première connexion : démarre l'ajout d'une passkey comme 2e facteur. Exige le mfaToken en Bearer.</summary>
     [AllowAnonymous]
     [HttpPost("2mfa/passkey/register/options")]

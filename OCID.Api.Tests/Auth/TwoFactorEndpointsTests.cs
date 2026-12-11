@@ -123,6 +123,17 @@ public class TwoFactorEndpointsTests
         Assert.Null(_signIn.Principal);
     }
 
+    // ---------- déconnexion ----------
+
+    [Fact]
+    public async Task Logout_closes_the_session_cookie()
+    {
+        var response = await Controller(bearer: null).Logout(CancellationToken.None);
+
+        Assert.IsType<NoContentResult>(response);
+        Assert.Equal(ExternalAuthenticationExtensions.ApplicationCookieScheme, _signIn.SignedOutScheme);
+    }
+
     // ---------- passkey comme 2e facteur ----------
 
     [Fact]
@@ -367,6 +378,12 @@ public class TwoFactorEndpointsTests
 
         public Task ChallengeAsync(HttpContext context, string? scheme, AuthenticationProperties? properties) => Task.CompletedTask;
         public Task ForbidAsync(HttpContext context, string? scheme, AuthenticationProperties? properties) => Task.CompletedTask;
-        public Task SignOutAsync(HttpContext context, string? scheme, AuthenticationProperties? properties) => Task.CompletedTask;
+        public string? SignedOutScheme { get; private set; }
+
+        public Task SignOutAsync(HttpContext context, string? scheme, AuthenticationProperties? properties)
+        {
+            SignedOutScheme = scheme;
+            return Task.CompletedTask;
+        }
     }
 }
