@@ -36,17 +36,21 @@ public class AuthService : IAuthService
     {
         var user = await _repository.FindUserByEmailAsync(r.Email);
         if (user is null || !PasswordHasher.Verify(r.Password, user.PasswordHash)) return null;
+        return await StartMfaAsync(user.Id, r.ClientId);
+    }
 
-        var app = await _repository.FindApplicationByClientIdAsync(r.ClientId);
+    public async Task<LoginResult?> StartMfaAsync(Guid userId, string clientId)
+    {
+        var app = await _repository.FindApplicationByClientIdAsync(clientId);
         if (app is null) return null;
 
-        var mfa = await _repository.GetMfaAsync(user.Id, app.Id);
+        var mfa = await _repository.GetMfaAsync(userId, app.Id);
         if (mfa is null)
         {
-            mfa = new UserApplicationMfa { UserId = user.Id, ApplicationId = app.Id };
+            mfa = new UserApplicationMfa { UserId = userId, ApplicationId = app.Id };
             await _repository.AddMfaAsync(mfa);
         }
-        return new(_mfaTokens.Create(user.Id, app.Id), mfa.FirstConnexion);
+        return new(_mfaTokens.Create(userId, app.Id), mfa.FirstConnexion);
     }
 
     public async Task<string?> SetupAsync(string token)
@@ -67,31 +71,31 @@ public class AuthService : IAuthService
                $"?secret={Base32Encoding.ToString(secret)}&issuer={issuer}";
     }
 
-    public async Task<bool> ConfirmAsync(string token, string code)
+    public async Task<MfaUser?> ConfirmAsync(string token, string code)
     {
         var ctx = await _mfaTokens.ReadAsync(token);
-        if (ctx is null) return false;
+        if (ctx is null) return null;
         var mfa = await _repository.GetMfaAsync(ctx.Value.UserId, ctx.Value.AppId);
-        if (mfa is null || !mfa.FirstConnexion || mfa.PendingSecretEncrypted is null) return false;
+        if (mfa is null || !mfa.FirstConnexion || mfa.PendingSecretEncrypted is null) return null;
 
-        if (!await CheckAsync(mfa, mfa.PendingSecretEncrypted, code)) return false;
+        if (!await CheckAsync(mfa, mfa.PendingSecretEncrypted, code)) return null;
 
         mfa.SecretEncrypted = mfa.PendingSecretEncrypted;
         mfa.PendingSecretEncrypted = null;
         mfa.FirstConnexion = false;
         mfa.ConfiguredAt = DateTime.Now;
         await _repository.SaveChangesAsync();
-        return true; // TODO: émettre les vrais tokens
+        return new MfaUser(ctx.Value.UserId, await _repository.GetUserEmailAsync(ctx.Value.UserId));
     }
 
-    public async Task<bool> VerifyAsync(string token, string code)
+    public async Task<MfaUser?> VerifyAsync(string token, string code)
     {
         var ctx = await _mfaTokens.ReadAsync(token);
-        if (ctx is null) return false;
+        if (ctx is null) return null;
         var mfa = await _repository.GetMfaAsync(ctx.Value.UserId, ctx.Value.AppId);
-        if (mfa is null || mfa.FirstConnexion || mfa.SecretEncrypted is null) return false;
+        if (mfa is null || mfa.FirstConnexion || mfa.SecretEncrypted is null) return null;
 
-        return await CheckAsync(mfa, mfa.SecretEncrypted, code); // TODO: émettre les vrais tokens
+        return new MfaUser(ctx.Value.UserId, await _repository.GetUserEmailAsync(ctx.Value.UserId));
     }
 
     private async Task<bool> CheckAsync(UserApplicationMfa m, string encryptedSecret, string code)

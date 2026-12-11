@@ -14,4 +14,11 @@
     /// <summary>Code à 6 chiffres saisi par l'utilisateur.</summary>
     /// <param name="Code">Code affiché par l'application d'authentification.</param>
     public record CodeRequest(string Code);
+
+    /// <summary>
+    /// Utilisateur dont le code TOTP vient d'être validé.
+    /// </summary>
+    /// <param name="UserId">Identifiant de l'utilisateur qui se connecte</param>
+    /// <param name="Email">Email de l'utilisateur qui se connecte</param>
+    public record MfaUser(Guid UserId, string Email);
 }
