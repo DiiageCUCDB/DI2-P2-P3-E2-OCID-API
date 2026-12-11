@@ -7,5 +7,5 @@ namespace OCID.Domain.Dto.Passkeys;
 /// <param name="FlowId">Identifiant reçu avec les options de connexion.</param>
 /// <param name="Credential">Objet PublicKeyCredential renvoyé par le navigateur, sérialisé en JSON.</param>
 public sealed record PasskeyLoginRequest(
-    [property: Required, StringLength(64)] string FlowId,
+    [Required, StringLength(64)] string FlowId,
     JsonElement Credential);

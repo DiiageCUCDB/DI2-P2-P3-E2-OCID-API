@@ -8,6 +8,6 @@ namespace OCID.Domain.Dto.Passkeys;
 /// <param name="Credential">Objet PublicKeyCredential renvoyé par le navigateur, sérialisé en JSON.</param>
 /// <param name="Name">Nom lisible de la passkey, par exemple « MacBook d'Issam ».</param>
 public sealed record PasskeyRegistrationRequest(
-    [property: Required, StringLength(64)] string FlowId,
+    [Required, StringLength(64)] string FlowId,
     JsonElement Credential,
-    [property: StringLength(100)] string? Name);
+    [StringLength(100)] string? Name);
