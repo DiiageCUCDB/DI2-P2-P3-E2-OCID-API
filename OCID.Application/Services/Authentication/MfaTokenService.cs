@@ -10,15 +10,7 @@ namespace OCID.Application.Services.Authentication
     /// </summary>
     public sealed class MfaTokenService(IConfiguration cfg)
     {
-        private SymmetricSecurityKey Key
-        {
-            get
-            {
-                var v = cfg["Jwt:Key"];
-                Console.WriteLine($"len={v?.Length} valid={v is not null && Convert.TryFromBase64String(v, new byte[100], out _)} first={(int?)v?[0]} last={(int?)v?[^1]}");
-                return new(Convert.FromBase64String(v!));
-            }
-        }
+        private SymmetricSecurityKey Key => new(Convert.FromBase64String(cfg["Jwt:Key"]!));
 
         /// <summary>Crée un mfaToken signé avec <c>Jwt:Key</c>, valable 5 minutes.</summary>
         public string Create(Guid userId, Guid appId) =>

@@ -1,4 +1,4 @@
-using OCID.Application.Interfaces;
+﻿using OCID.Application.Interfaces;
 using OCID.Infrastructure.Interfaces;
 using OCID.Application.Services.Authentication;
 using OCID.Domain.Dto;
@@ -95,6 +95,8 @@ public class AuthService : IAuthService
         if (ctx is null) return null;
         var mfa = await _repository.GetMfaAsync(ctx.Value.UserId, ctx.Value.AppId);
         if (mfa is null || mfa.FirstConnexion || mfa.SecretEncrypted is null) return null;
+
+        if (!await CheckAsync(mfa, mfa.SecretEncrypted, code)) return null;
 
         return new MfaUser(ctx.Value.UserId, await _repository.GetUserEmailAsync(ctx.Value.UserId));
     }
