@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using OCID.Application.Services;
-using OCID.Domain.Dto.Auth;
+using OCID.Domain.Dto.ExternalIdentity;
 using OCID.Infrastructure.Data;
 using OCID.Infrastructure.Entities;
 using OCID.Infrastructure.Repositories;
