@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -44,7 +44,29 @@ public sealed class AuthController : BaseController
         var res = await _auth.LoginAsync(r);
         return res is null ? Unauthorized() : Ok(res);
     }
+    ///
+    /// Login
+    ///
 
+
+    /// Register
+    ///
+
+
+    ///
+    /// me
+    ///
+
+
+    ///
+    /// refresh
+    ///
+
+
+    ///
+    /// 2mfa
+    ///
+    
     /// <summary>
     /// Première connexion : renvoie l'URI du QR code. Exige le mfaToken en Bearer.
     /// </summary>
@@ -60,15 +82,27 @@ public sealed class AuthController : BaseController
     /// Première connexion : valide le premier code et active le MFA.
     /// </summary>
     [HttpPost("2mfa/confirm")]
-    public async Task<IActionResult> Confirm(CodeRequest r) =>
-        await _auth.ConfirmAsync(MfaToken, r.Code) ? Ok() : Unauthorized();
+    public async Task<IActionResult> Confirm(CodeRequest r)
+    {
+        var user = await _auth.ConfirmAsync(MfaToken, r.Code);
+        if (user is null) return Unauthorized();
+        await SignInSessionAsync(user);
+        return Ok();
+    }
 
     /// <summary>
     /// Connexions suivantes : valide le code TOTP.
     /// </summary>
     [HttpPost("2mfa/verify")]
-    public async Task<IActionResult> Verify(CodeRequest r) =>
-        await _auth.VerifyAsync(MfaToken, r.Code) ? Ok() : Unauthorized();
+    public async Task<IActionResult> Verify(CodeRequest r)
+    {
+        var user = await _auth.VerifyAsync(MfaToken, r.Code);
+        if (user is null) return Unauthorized();
+        await SignInSessionAsync(user);
+        return Ok();
+    }
+    
+    private Task SignInSessionAsync(MfaUser user) => SignInUserAsync(user.UserId, user.Email);
 
     /// <summary>Démarre l'ajout d'une passkey au compte connecté : renvoie le challenge à faire signer.</summary>
     [Authorize]
@@ -183,10 +217,15 @@ public sealed class AuthController : BaseController
             return Redirect($"{frontend}/signin?error={error}");
         }
 
-        await SignInUserAsync(userId, result.Email);
+        var mfa = await _auth.StartMfaAsync(userId, _configuration["Auth:ConsoleClientId"]!);
+        if (mfa is null)
+            return Redirect($"{frontend}/signin?error=external_failed");
 
         await LogAsync("external.signed_in", userId, ct: cancellationToken);
-        return Redirect($"{frontend}/account/security");
+
+        var page = mfa.FirstConnexion ? "setup-2fa" : "2fa";
+        var email = Uri.EscapeDataString(result.Email ?? string.Empty);
+        return Redirect($"{frontend}/{page}#mfa={Uri.EscapeDataString(mfa.MfaToken)}&email={email}");
     }
 
     /// <summary>Ouvre la session OCID (cookie) pour un utilisateur déjà authentifié.</summary>
