@@ -104,6 +104,77 @@ public sealed class AuthController : BaseController
     
     private Task SignInSessionAsync(MfaUser user) => SignInUserAsync(user.UserId, user.Email);
 
+    /// <summary>Première connexion : démarre l'ajout d'une passkey comme 2e facteur. Exige le mfaToken en Bearer.</summary>
+    [AllowAnonymous]
+    [HttpPost("2mfa/passkey/register/options")]
+    [ProducesResponseType<PasskeyOptionsDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<PasskeyOptionsDto>> MfaPasskeyRegisterOptions(CancellationToken cancellationToken)
+    {
+        if (await _auth.FindMfaUserAsync(MfaToken, setupOnly: true) is not { } user) return Unauthorized();
+        Response.Headers.CacheControl = "no-store";
+        return ToActionResult(await _passkeys.BeginRegistrationAsync(user.UserId, cancellationToken));
+    }
+
+    /// <summary>Première connexion : enregistre la passkey, termine la configuration du MFA et ouvre la session.</summary>
+    [AllowAnonymous]
+    [HttpPost("2mfa/passkey/register/verify")]
+    [ProducesResponseType<PasskeyDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<PasskeyDto>> MfaPasskeyRegisterVerify(
+        [FromBody] PasskeyRegistrationRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (await _auth.FindMfaUserAsync(MfaToken, setupOnly: true) is not { } user) return Unauthorized();
+
+        var result = await _passkeys.CompleteRegistrationAsync(user.UserId, request, cancellationToken);
+        if (!result.IsSuccess) return ToProblem(result);
+
+        if (await _auth.CompletePasskeySetupAsync(MfaToken) is null) return Unauthorized();
+        await SignInSessionAsync(user);
+        await LogAsync("passkey.registered", user.UserId, ct: cancellationToken);
+        return StatusCode(StatusCodes.Status201Created, result.Value);
+    }
+
+    /// <summary>Connexions suivantes : démarre la vérification du 2e facteur par passkey. Exige le mfaToken en Bearer.</summary>
+    [AllowAnonymous]
+    [HttpPost("2mfa/passkey/login/options")]
+    [ProducesResponseType<PasskeyOptionsDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<PasskeyOptionsDto>> MfaPasskeyLoginOptions(CancellationToken cancellationToken)
+    {
+        if (await _auth.FindMfaUserAsync(MfaToken) is null) return Unauthorized();
+        Response.Headers.CacheControl = "no-store";
+        return ToActionResult(await _passkeys.BeginLoginAsync(cancellationToken));
+    }
+
+    /// <summary>
+    /// Connexions suivantes : vérifie la passkey et ouvre la session. La passkey doit appartenir à l'utilisateur
+    /// qui a saisi le mot de passe.
+    /// </summary>
+    [AllowAnonymous]
+    [HttpPost("2mfa/passkey/login/verify")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> MfaPasskeyLoginVerify(
+        [FromBody] PasskeyLoginRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (await _auth.FindMfaUserAsync(MfaToken) is not { } user) return Unauthorized();
+
+        var result = await _passkeys.CompleteLoginAsync(request, cancellationToken);
+        if (!result.IsSuccess || result.Value is null || result.Value.UserId != user.UserId)
+        {
+            await LogAsync("passkey.sign_in_failed", user.UserId, ct: cancellationToken);
+            return Problem(detail: "This passkey can't be used for this account.", statusCode: StatusCodes.Status401Unauthorized);
+        }
+
+        await SignInSessionAsync(user);
+        await LogAsync("passkey.signed_in", user.UserId, ct: cancellationToken);
+        return Ok();
+    }
+
     /// <summary>Démarre l'ajout d'une passkey au compte connecté : renvoie le challenge à faire signer.</summary>
     [Authorize]
     [HttpPost("passkey/register/options")]

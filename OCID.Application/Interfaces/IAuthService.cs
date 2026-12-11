@@ -1,4 +1,4 @@
-using OCID.Domain.Dto;
+﻿using OCID.Domain.Dto;
 using OCID.Domain.Dto.Auth;
 
 namespace OCID.Application.Interfaces;
@@ -60,6 +60,19 @@ public interface IAuthService
     /// <param name="clientId">L'application qui permet de se connecter</param>
     /// <returns>Si la connexion a réussi</returns>
     Task<LoginResult?> StartMfaAsync(Guid userId, string clientId);
+
+    /// <summary>
+    /// Utilisateur du mfaToken, pour le 2e facteur par passkey. Avec <paramref name="setupOnly"/>,
+    /// seulement à la première connexion (aucun 2e facteur configuré) : sinon, le mot de passe seul
+    /// suffirait à ajouter une passkey et à contourner le TOTP.
+    /// </summary>
+    Task<MfaUser?> FindMfaUserAsync(string mfaToken, bool setupOnly = false);
+
+    /// <summary>
+    /// Première connexion terminée avec une passkey (au lieu du TOTP) : passe FirstConnexion à false.
+    /// Renvoie null si le token est invalide ou si le MFA est déjà configuré.
+    /// </summary>
+    Task<MfaUser?> CompletePasskeySetupAsync(string mfaToken);
 
     ///
     /// passkey

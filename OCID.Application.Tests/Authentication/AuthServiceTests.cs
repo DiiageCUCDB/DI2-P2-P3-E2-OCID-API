@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using Microsoft.Extensions.Configuration;
 using OCID.Application.Services;
 using OCID.Application.Services.Authentication;
@@ -209,6 +209,55 @@ public class AuthServiceTests
     public async Task Verify_rejects_an_invalid_token()
     {
         Assert.Null(await _service.VerifyAsync("not-a-token", "123456"));
+    }
+
+    // ---------- passkey comme 2e facteur ----------
+
+    [Fact]
+    public async Task FindMfaUser_returns_the_token_user()
+    {
+        var token = await LoginTokenAsync();
+
+        Assert.Equal(new MfaUser(_user.Id, _user.Email), await _service.FindMfaUserAsync(token));
+        Assert.Equal(new MfaUser(_user.Id, _user.Email), await _service.FindMfaUserAsync(token, setupOnly: true));
+    }
+
+    [Fact]
+    public async Task FindMfaUser_for_setup_is_refused_once_the_mfa_is_configured()
+    {
+        ConfiguredMfa(out _);
+        var token = _tokens.Create(_user.Id, _app.Id);
+
+        Assert.Null(await _service.FindMfaUserAsync(token, setupOnly: true));
+        Assert.NotNull(await _service.FindMfaUserAsync(token));
+    }
+
+    [Fact]
+    public async Task FindMfaUser_rejects_an_invalid_token()
+    {
+        Assert.Null(await _service.FindMfaUserAsync("not-a-token"));
+    }
+
+    [Fact]
+    public async Task CompletePasskeySetup_finishes_the_first_connexion()
+    {
+        var token = await LoginTokenAsync();
+        await _service.SetupAsync(token);
+
+        var user = await _service.CompletePasskeySetupAsync(token);
+
+        Assert.Equal(new MfaUser(_user.Id, _user.Email), user);
+        var mfa = Assert.Single(_repository.Mfas);
+        Assert.False(mfa.FirstConnexion);
+        Assert.Null(mfa.PendingSecretEncrypted);
+        Assert.NotNull(mfa.ConfiguredAt);
+        Assert.Null(await _service.CompletePasskeySetupAsync(token));
+    }
+
+    [Fact]
+    public async Task CompletePasskeySetup_rejects_an_invalid_token()
+    {
+        Assert.Null(await _service.CompletePasskeySetupAsync("not-a-token"));
     }
 
     // ---------- helpers ----------

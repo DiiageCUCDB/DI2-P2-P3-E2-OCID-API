@@ -101,6 +101,32 @@ public class AuthService : IAuthService
         return new MfaUser(ctx.Value.UserId, await _repository.GetUserEmailAsync(ctx.Value.UserId));
     }
 
+    public async Task<MfaUser?> FindMfaUserAsync(string token, bool setupOnly = false)
+    {
+        var ctx = await _mfaTokens.ReadAsync(token);
+        if (ctx is null) return null;
+        if (setupOnly)
+        {
+            var mfa = await _repository.GetMfaAsync(ctx.Value.UserId, ctx.Value.AppId);
+            if (mfa is null || !mfa.FirstConnexion) return null;
+        }
+        return new MfaUser(ctx.Value.UserId, await _repository.GetUserEmailAsync(ctx.Value.UserId));
+    }
+
+    public async Task<MfaUser?> CompletePasskeySetupAsync(string token)
+    {
+        var ctx = await _mfaTokens.ReadAsync(token);
+        if (ctx is null) return null;
+        var mfa = await _repository.GetMfaAsync(ctx.Value.UserId, ctx.Value.AppId);
+        if (mfa is null || !mfa.FirstConnexion) return null;
+
+        mfa.FirstConnexion = false;
+        mfa.PendingSecretEncrypted = null;
+        mfa.ConfiguredAt = DateTime.Now;
+        await _repository.SaveChangesAsync();
+        return new MfaUser(ctx.Value.UserId, await _repository.GetUserEmailAsync(ctx.Value.UserId));
+    }
+
     private async Task<bool> CheckAsync(UserApplicationMfa m, string encryptedSecret, string code)
     {
         if (m.LockedUntil > DateTimeOffset.UtcNow) return false;
