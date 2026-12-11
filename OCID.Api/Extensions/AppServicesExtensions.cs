@@ -1,4 +1,4 @@
-using OCID.Application.Interfaces;
+﻿using OCID.Application.Interfaces;
 using OCID.Application.Services;
 using OCID.Application.Services.Authentication;
 
@@ -24,6 +24,7 @@ public static class AppServicesExtensions
         services.AddScoped<IExternalIdentityService, ExternalIdentityService>();
         services.AddScoped<IPasskeyService, PasskeyService>();
         services.AddSingleton<SecretProtector>();
+        services.AddOptions<MfaTokenOptions>().BindConfiguration(MfaTokenOptions.SectionName);
         services.AddSingleton<MfaTokenService>();
         return services;
     }

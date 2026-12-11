@@ -1,5 +1,6 @@
 ﻿using System.Security.Cryptography;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
 using OCID.Application.Services;
 using OCID.Application.Services.Authentication;
 using OCID.Domain.Dto.Auth;
@@ -29,11 +30,10 @@ public class AuthServiceTests
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Mfa:EncryptionKey"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
-                ["Jwt:Key"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
             })
             .Build();
         _protector = new SecretProtector(configuration);
-        _tokens = new MfaTokenService(configuration);
+        _tokens = new MfaTokenService(Options.Create(new MfaTokenOptions { Key = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)) }));
         _service = new AuthService(_repository, _protector, _tokens);
 
         _user = new User { Id = Guid.NewGuid(), Email = "admin@example.com", PasswordHash = PasswordHasher.Hash(Password) };
@@ -258,6 +258,17 @@ public class AuthServiceTests
     public async Task CompletePasskeySetup_rejects_an_invalid_token()
     {
         Assert.Null(await _service.CompletePasskeySetupAsync("not-a-token"));
+    }
+
+    // ---------- clé du mfaToken ----------
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("not base64!")]
+    [InlineData("c2hvcnQ=")]
+    public void MfaTokenService_refuses_a_missing_invalid_or_short_key(string key)
+    {
+        Assert.Throws<InvalidOperationException>(() => new MfaTokenService(Options.Create(new MfaTokenOptions { Key = key })));
     }
 
     // ---------- helpers ----------
