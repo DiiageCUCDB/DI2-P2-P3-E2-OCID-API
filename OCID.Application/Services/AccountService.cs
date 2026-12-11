@@ -29,7 +29,6 @@ public class AccountService : IAccountService
             return ServiceResult<MeDto>.NotFound("The current user was not found.");
 
         var grantedScopes = user.UserScopes
-            .Where(userScope => userScope.DeactivatedAt is null)
             .Select(userScope => userScope.Scope.Name)
             .Concat(user.UserRoles.SelectMany(userRole =>
                 userRole.Role.RoleScopes.Select(roleScope => roleScope.Scope.Name)))
@@ -51,7 +50,6 @@ public class AccountService : IAccountService
         return ServiceResult<MeDto>.Ok(new MeDto(
             user.Id,
             user.Email,
-            user.IsOverlord,
             user.CreatedAt,
             user.UpdatedAt,
             visibleApplications));

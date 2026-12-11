@@ -37,6 +37,11 @@ namespace OCID.Infrastructure.Tests.FakeRepository
             return Task.FromResult<IReadOnlyList<Scope>>(Scopes.Where(scope => names.Contains(scope.Name)).ToList());
         }
 
+        public Task<User?> GetByIdWithPermissionsAsync(Guid id, CancellationToken cancellationToken = default)
+        {
+            return GetByIdAsync(id, cancellationToken);
+        }
+
         public Task<User> AddAsync(User user, CancellationToken cancellationToken = default)
         {
             Users.Add(user);

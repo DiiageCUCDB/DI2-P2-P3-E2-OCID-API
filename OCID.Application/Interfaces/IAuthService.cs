@@ -1,4 +1,5 @@
 using OCID.Domain.Dto;
+using OCID.Domain.Dto.Auth;
 
 namespace OCID.Application.Interfaces;
 

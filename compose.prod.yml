@@ -45,6 +45,7 @@ services:
       ConnectionStrings__DefaultConnection: "Server=db,1433;Database=OCID;User Id=sa;Password=${DB_PASSWORD};Encrypt=True;TrustServerCertificate=True"
       Redis__ConnectionString: "redis:6379,password=${REDIS_PASSWORD}"
       RateLimiting__Store: Redis
+      Mfa__EncryptionKey: "${Mfa__EncryptionKey:?Set Mfa__EncryptionKey in .env to a Base64-encoded 32-byte key}"
     env_file:
       - .env
     restart: unless-stopped

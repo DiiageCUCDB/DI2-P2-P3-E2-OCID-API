@@ -26,6 +26,10 @@ namespace OCID.Application.Services
             return await _userRepository.GetByIdAsync(id, cancellationToken);
         }
 
+        public async Task<User?> GetByIdWithPermissionsAsync(Guid id, CancellationToken cancellationToken = default)
+        {
+            return await _userRepository.GetByIdWithPermissionsAsync(id, cancellationToken);
+        }
         public async Task<ServiceResult<User>> UpdateAsync(
             Guid id,
             UpdateUserRequest request,

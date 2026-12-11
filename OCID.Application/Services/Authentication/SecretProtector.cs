@@ -9,7 +9,36 @@ namespace OCID.Application.Services.Authentication
     /// </summary>
     public sealed class SecretProtector(IConfiguration cfg)
     {
-        private readonly byte[] _key = Convert.FromBase64String(cfg["Mfa:EncryptionKey"]!);
+        private readonly byte[] _key = LoadKey(cfg);
+
+        private static byte[] LoadKey(IConfiguration cfg)
+        {
+            var encodedKey = cfg["Mfa:EncryptionKey"];
+            if (string.IsNullOrWhiteSpace(encodedKey))
+            {
+                throw new InvalidOperationException(
+                    "Configuration MFA absente : définir Mfa__EncryptionKey avec une clé Base64 de 32 octets (openssl rand -base64 32).");
+            }
+
+            byte[] key;
+            try
+            {
+                key = Convert.FromBase64String(encodedKey);
+            }
+            catch (FormatException exception)
+            {
+                throw new InvalidOperationException(
+                    "Configuration invalide : Mfa__EncryptionKey doit être une clé Base64 de 32 octets.", exception);
+            }
+
+            if (key.Length != 32)
+            {
+                throw new InvalidOperationException(
+                    "Configuration invalide : Mfa__EncryptionKey doit décoder en exactement 32 octets.");
+            }
+
+            return key;
+        }
 
         /// <summary>Chiffre un secret. Format stocké : nonce (12) + tag (16) + données, en Base64.</summary>
         public string Encrypt(byte[] plain)

@@ -28,6 +28,9 @@ namespace OCID.Infrastructure.Interfaces
         Task<IReadOnlyList<Scope>> GetScopesByNamesAsync(
             IReadOnlyCollection<string> names, CancellationToken cancellationToken = default);
 
+        /// <summary>Retrieves a user with direct and role-granted scopes loaded.</summary>
+        Task<User?> GetByIdWithPermissionsAsync(Guid id, CancellationToken cancellationToken = default);
+
         /// <summary>
         /// Replaces a user's profile data and assigned scopes.
         /// </summary>
