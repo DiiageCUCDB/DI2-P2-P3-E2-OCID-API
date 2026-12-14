@@ -1,6 +1,8 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using OCID.Application.Interfaces;
 using OCID.Domain.Dto.Account;
+using OCID.Domain.Dto.Passkeys;
 
 namespace OCID.Api.Controllers;
 
@@ -9,8 +11,13 @@ namespace OCID.Api.Controllers;
 public class AccountController : BaseController
 {
     private readonly IAccountService _accountService;
+    private readonly IPasskeyService _passkeys;
 
-    public AccountController(IAccountService accountService, ILogService logs) : base(logs) => _accountService = accountService;
+    public AccountController(IAccountService accountService, IPasskeyService passkeys, ILogService logs) : base(logs)
+    {
+        _accountService = accountService;
+        _passkeys = passkeys;
+    }
 
     [HttpGet("me")]
     [ProducesResponseType<MeDto>(StatusCodes.Status200OK)]
@@ -30,5 +37,33 @@ public class AccountController : BaseController
     {
         if (CurrentUserId is not { } userId) return Unauthorized();
         return ToActionResult(await _accountService.GetSecurityAsync(userId, ct));
+    }
+
+    /// <summary>Passkeys enregistrées sur le compte connecté.</summary>
+    [Authorize]
+    [HttpGet("passkeys")]
+    [ProducesResponseType<IReadOnlyList<PasskeyDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<IReadOnlyList<PasskeyDto>>> GetPasskeys(CancellationToken ct)
+    {
+        if (CurrentUserId is not { } userId) return Unauthorized();
+        return ToActionResult(await _passkeys.ListAsync(userId, ct));
+    }
+
+    /// <summary>Retire une passkey du compte connecté.</summary>
+    [Authorize]
+    [HttpDelete("passkeys/{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeletePasskey(Guid id, CancellationToken ct)
+    {
+        if (CurrentUserId is not { } userId) return Unauthorized();
+
+        var result = await _passkeys.DeleteAsync(userId, id, ct);
+        if (!result.IsSuccess) return ToProblem(result);
+
+        await LogAsync("passkey.removed", userId, ct: ct);
+        return NoContent();
     }
 }

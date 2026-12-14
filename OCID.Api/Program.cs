@@ -71,6 +71,7 @@ try
     // Extensions
     builder.Services.AddDatabase(builder.Configuration);
     builder.Services.AddExternalAuthentication(builder.Configuration, builder.Environment);
+    builder.Services.AddPasskeys(builder.Configuration);
     builder.Services.AddInfraServices();
     builder.Services.AddAppServices();
     builder.Services.AddRedisClient(builder.Configuration);

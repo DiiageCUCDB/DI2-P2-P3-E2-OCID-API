@@ -22,6 +22,8 @@ public static class InfraServicesExtensions
         services.AddScoped<IUserRoleRepository, UserRoleRepository>();
         services.AddScoped<IAuthRepository, AuthRepository>();
         services.AddScoped<IExternalIdentityRepository, ExternalIdentityRepository>();
+        services.AddScoped<IPasskeyRepository, PasskeyRepository>();
+        services.AddScoped<IPasskeyChallengeRepository, PasskeyChallengeRepository>();
         return services;
     }
 }
