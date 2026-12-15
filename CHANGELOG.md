@@ -1,3 +1,35 @@
+# [1.3.0](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/compare/v1.2.0...v1.3.0) (2026-12-15)
+
+
+### Bug Fixes
+
+* auth ([13feb06](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/13feb06c8055527e76062068c458cc32b8c2e538))
+* bind the mfaToken signing key through options ([e08dad8](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/e08dad87ec838909f340bad4948c437c6f7016dd))
+* check the TOTP code on 2FA verify and test the 2FA flow ([4725eee](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/4725eee3db1811274801c3218da0c26d1f563d38))
+* code issues ([0ee4fb7](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/0ee4fb76ef35f4080496682755d386e48a7bb9fb))
+* complete external provider sign-in and account linking ([d41b1eb](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/d41b1eb78fbcdb15e06b0a63bd21d0fc02ae4bde))
+* let Mfa2 own the LockedUntil column and set the console client id ([43a2740](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/43a27404cdaf84f6f7e8b3d90bce5dffc8d3fe9c))
+* put validation attributes on passkey request parameters ([2d001f6](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/2d001f670d9bfd96251cda3cc8027f853d58f285))
+* redirect external auth flows to account security ([41d12d8](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/41d12d8a4ddc47290ede4ba1e44867d4c1e16fb9))
+
+
+### Features
+
+* add a logout endpoint that closes the session ([170b341](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/170b341edbe66218bef9456170875d5ac66e9832))
+* add external provider sign-in and account linking ([ab0a5dd](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/ab0a5ddbcce8ae33ef26dbebb1b1cb828807cfda))
+* add JWT authentication and scope authorization ([c4d569c](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/c4d569c4de44ad9e6fe8466444da067552b5c5d1))
+* add JWT token creation helper ([f427ae0](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/f427ae0837846e9a2561b8236c028fa7f842c5b8))
+* add method documentation for authentication interfaces and services ([61cbe57](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/61cbe574e0c407d561b4bcff96f7ec0b96b2f18e))
+* add passkey (WebAuthn) registration and sign-in ([e70716f](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/e70716f2b228708979bb444745868d84a518519b))
+* expand current user profile endpoints ([12ceb01](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/12ceb01b1ef57d9c87fe23e613d539a82e642550))
+* manage user roles and update user scopes ([cde443f](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/cde443f19125360a528444c6badf3ac3e7ee60cd))
+* move current user endpoints to account ([711ecb8](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/711ecb8a1d27ca4a12ce01b739e37b423fbb0277))
+* scaffold authentication services ([3e11ef4](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/3e11ef49f223e57541fdb05f36c29daf9da8a9e0))
+* scaffold current user endpoint ([f34c70e](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/f34c70e11c71878e62288488f68199112f151550))
+* scaffold current user endpoint ([b7199a7](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/b7199a7d2a87ebb3e787c13620beb656e5100015))
+* update users and configure seeded OAuth app ([0500b18](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/0500b18e5113e9bcfa236ae63baf9dfdf625a5c0))
+* use a passkey as the second factor ([65e713f](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/commit/65e713fe5b0f3160f2b2ae56249ffe5c35177ec9))
+
 # [1.2.0](https://github.com/DiiageCUCDB/DI2-P2-P3-E2-OCID-API/compare/v1.1.1...v1.2.0) (2026-12-08)
 
 
