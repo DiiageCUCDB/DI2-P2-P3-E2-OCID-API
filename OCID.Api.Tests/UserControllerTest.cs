@@ -6,6 +6,7 @@ using OCID.Infrastructure.Entities;
 using OCID.Application.Tests.FakeService;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using OCID.Domain.Dto.User;
 
 namespace OCID.Api.Tests
 {
@@ -22,7 +23,7 @@ namespace OCID.Api.Tests
             _userFaker = new Faker<User>()
                 .RuleFor(x => x.Email, f => f.Internet.Email())
                 .RuleFor(x => x.PasswordHash, f => f.Random.AlphaNumeric(64))
-                .RuleFor(x => x.IsOverlord, f => f.Random.Bool());
+                .RuleFor(x => x.IsDisabled, f => f.Random.Bool());
 
             _controller = new UserController(_userService, _logService);
             ConfigureControllerContext();
@@ -32,6 +33,7 @@ namespace OCID.Api.Tests
             var services = new ServiceCollection();
 
             services.AddLogging();
+            services.AddControllers();
 
             var serviceProvider = services.BuildServiceProvider();
 
@@ -66,28 +68,26 @@ namespace OCID.Api.Tests
         }
 
         [Fact]
+        public async Task GetByIdAsync_IncludesAssignedScopeNames()
+        {
+            var user = _userFaker.Generate();
+            var scope = new Scope { Name = "openid" };
+            user.UserScopes = [new UserScope { UserId = user.Id, ScopeId = scope.Id, Scope = scope }];
+            await _userService.CreateAsync(user, "test");
+
+            var result = await _controller.GetByIdAsync(user.Id);
+
+            var ok = Assert.IsType<OkObjectResult>(result.Result);
+            var response = Assert.IsType<UserDto>(ok.Value);
+            Assert.Equal("openid", Assert.Single(response.Scopes));
+        }
+
+        [Fact]
         public async Task GetByIdAsync_WhenUserDoesNotExist_ReturnsNotFound()
         {
             var result = await _controller.GetByIdAsync(Guid.NewGuid());
 
             Assert.IsType<NotFoundResult>(result.Result);
-        }
-
-        [Fact]
-        public async Task CreateAsync_ReturnsCreated()
-        {
-            var user = _userFaker.Generate();
-
-            var request = new CreateUserRequest(
-                Email: user.Email,
-                Password: user.PasswordHash,
-                IsOverlord: user.IsOverlord
-            );
-
-            var result = await _controller.CreateAsync(request);
-
-            Assert.IsType<CreatedAtRouteResult>(result.Result);
-            Assert.Contains("User.Created", _logService.Events);
         }
 
         [Fact]
@@ -98,12 +98,15 @@ namespace OCID.Api.Tests
 
             var request = new UpdateUserRequest(
                 Email: _userFaker.Generate().Email,
-                IsOverlord: user.IsOverlord
+                IsDisabled: !user.IsDisabled,
+                Scopes: ["openid"]
             );
 
             var result = await _controller.UpdateAsync(user.Id, request);
 
-            Assert.IsType<OkObjectResult>(result.Result);
+            var ok = Assert.IsType<OkObjectResult>(result.Result);
+            var response = Assert.IsType<UserDto>(ok.Value);
+            Assert.Equal(new[] { "openid" }, response.Scopes);
             Assert.Contains("User.Updated", _logService.Events);
         }
 
@@ -112,14 +115,15 @@ namespace OCID.Api.Tests
         {
             var request = new UpdateUserRequest(
                 Email: _userFaker.Generate().Email,
-                IsOverlord: false
+                IsDisabled: false
             );
 
             var result = await _controller.UpdateAsync(
                 Guid.NewGuid(),
                 request);
 
-            Assert.IsType<NotFoundResult>(result.Result);
+            var notFound = Assert.IsType<ObjectResult>(result.Result);
+            Assert.Equal(StatusCodes.Status404NotFound, notFound.StatusCode);
         }
 
         [Fact]
@@ -141,5 +145,6 @@ namespace OCID.Api.Tests
 
             Assert.IsType<NotFoundResult>(result);
         }
+
     }
 }

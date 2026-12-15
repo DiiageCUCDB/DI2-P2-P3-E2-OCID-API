@@ -16,7 +16,7 @@ public class User
     [MaxLength(500)]
     public string PasswordHash { get; set; } = default!;
 
-    public bool IsOverlord { get; set; }
+    public bool IsDisabled { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 

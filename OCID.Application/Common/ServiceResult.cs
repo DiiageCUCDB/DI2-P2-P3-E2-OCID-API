@@ -21,7 +21,7 @@ public class ServiceResult
 
     public ResultStatus Status { get; }
 
-    /// <summary>Message d'erreur, renseigné quand l'opération échoue.</summary>
+    /// <summary>Message d'erreur, renseigné quand l'opération échoue avec le pourquoi.</summary>
     public string? Error { get; }
 
     public bool IsSuccess => Status is ResultStatus.Ok or ResultStatus.Created;

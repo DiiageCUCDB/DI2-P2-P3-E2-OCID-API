@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Bogus;
 using Microsoft.EntityFrameworkCore;
 using OCID.Infrastructure.Entities;
@@ -5,9 +6,9 @@ using OCID.Infrastructure.Entities;
 namespace OCID.Infrastructure.Data;
 
 /// <summary>
-/// Remplit la base avec des données de référence (scopes, rôles) et, en développement,
-/// avec de fausses données réalistes générées par Bogus.
-/// Idempotent : chaque étape ne s'exécute que si ses tables sont vides.
+/// Remplit la base avec des données de référence (scopes, rôles), l'application configurée et,
+/// en développement, de fausses données réalistes générées par Bogus.
+/// Idempotent : ajoute les scopes de référence manquants et ne duplique pas les autres données.
 /// </summary>
 public static class DbInitializer
 {
@@ -27,7 +28,14 @@ public static class DbInitializer
         ("apps:read",      "Lire les applications"),
         ("apps:write",     "Créer et modifier les applications"),
         ("logs:read",      "Lire le journal d'audit"),
+        ("admin:read",     "Lire les ressources d'administration"),
+        ("admin:write",    "Créer et modifier les ressources d'administration"),
+        ("admin:delete",   "Supprimer les ressources d'administration"),
+        ("account:read",   "Lire les informations du compte"),
     ];
+
+    private static readonly string[] ConfiguredApplicationScopes =
+        ["admin:read", "admin:write", "admin:delete", "account:read"];
 
     private static readonly (string Name, string Description, string[] Scopes)[] RoleCatalog =
     [
@@ -49,11 +57,12 @@ public static class DbInitializer
     /// <param name="overlordPassword">Mot de passe de l'overlord (config / user-secrets). Ignoré si vide.</param>
     /// <param name="application">
     /// Application OIDC à créer au démarrage (section <c>Seed:Application</c>).
-    /// Ignorée si absente ou si son <c>ClientId</c> existe déjà (une application existante n'est jamais modifiée).
+    /// Ignorée si absente ou si son nom existe déjà (une application existante n'est jamais modifiée).
     /// </param>
     /// <param name="includeFakeData">
     /// <c>true</c> en développement : ajoute de faux utilisateurs et applications.
-    /// <c>false</c> en production : seulement scopes, rôles et overlord.
+    /// <c>false</c> en production : seulement les données de référence, l'application configurée et l'overlord
+    /// éventuel.
     /// </param>
     /// <remarks>
     /// Graine fixe (42) : les noms, e-mails et attributions de rôles sont identiques à chaque exécution.
@@ -79,11 +88,23 @@ public static class DbInitializer
     /// <summary>Catalogue de scopes, rôles et scopes de chaque rôle.</summary>
     private static async Task SeedReferenceDataAsync(AppDbContext db)
     {
-        if (await db.Scopes.AnyAsync()) return;
-
-        var scopes = ScopeCatalog
-            .Select(s => new Scope { Name = s.Name, Description = s.Description })
+        var existingScopeNames = await db.Scopes
+            .Select(scope => scope.Name)
+            .ToHashSetAsync();
+        var missingScopes = ScopeCatalog
+            .Where(scope => !existingScopeNames.Contains(scope.Name))
+            .Select(scope => new Scope { Name = scope.Name, Description = scope.Description })
             .ToList();
+
+        if (missingScopes.Count > 0)
+        {
+            db.Scopes.AddRange(missingScopes);
+            await db.SaveChangesAsync();
+        }
+
+        if (await db.Roles.AnyAsync()) return;
+
+        var scopes = await db.Scopes.ToDictionaryAsync(scope => scope.Name);
 
         var roles = RoleCatalog
             .Select(r => new Role
@@ -91,12 +112,11 @@ public static class DbInitializer
                 Name = r.Name,
                 Description = r.Description,
                 RoleScopes = r.Scopes
-                    .Select(name => new RoleScope { Scope = scopes.Single(s => s.Name == name) })
+                    .Select(name => new RoleScope { Scope = scopes[name] })
                     .ToList(),
             })
             .ToList();
 
-        db.Scopes.AddRange(scopes);
         db.Roles.AddRange(roles);
         await db.SaveChangesAsync();
     }
@@ -105,7 +125,7 @@ public static class DbInitializer
     private static async Task<User?> SeedOverlordAsync(
         AppDbContext db, Func<string, string> hashPassword, string? email, string? password)
     {
-        var existing = await db.Users.FirstOrDefaultAsync(u => u.IsOverlord);
+        var existing = await db.Users.FirstOrDefaultAsync();
         if (existing is not null) return existing;
 
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
@@ -115,7 +135,6 @@ public static class DbInitializer
         {
             Email = email.Trim().ToLowerInvariant(),
             PasswordHash = hashPassword(password),
-            IsOverlord = true,
         };
 
         db.Users.Add(overlord);
@@ -127,7 +146,7 @@ public static class DbInitializer
     private static async Task SeedFakeDataAsync(
         AppDbContext db, Func<string, string> hashPassword, User? overlord)
     {
-        if (await db.Users.AnyAsync(u => !u.IsOverlord)) return;
+        if (await db.Users.AnyAsync()) return;
 
         var roles = await db.Roles.ToDictionaryAsync(r => r.Name);
         var scopes = await db.Scopes.ToDictionaryAsync(s => s.Name);
@@ -144,7 +163,6 @@ public static class DbInitializer
                 .Email(f.Name.FirstName(), f.Name.LastName(), "example.com", f.IndexFaker.ToString())
                 .ToLowerInvariant())
             .RuleFor(u => u.PasswordHash, _ => passwordHash)
-            .RuleFor(u => u.IsOverlord, _ => false)
             .RuleFor(u => u.CreatedAt, f => Utc(f.Date.Past(1)))
             .RuleFor(u => u.UpdatedAt, (_, u) => u.CreatedAt);
 
@@ -163,7 +181,6 @@ public static class DbInitializer
                 {
                     Scope = scopes[faker.PickRandom("users:read", "logs:read", "apps:read")],
                     GrantedById = overlord?.Id,
-                    DeactivatedAt = faker.Random.Bool(0.5f) ? Utc(faker.Date.Future(1)) : null,
                 });
             }
         }
@@ -205,28 +222,32 @@ public static class DbInitializer
     private static async Task SeedConfiguredApplicationAsync(
         AppDbContext db, Func<string, string> hashPassword, SeedApplicationOptions? options)
     {
-        if (options is null || string.IsNullOrWhiteSpace(options.ClientId)) return;
-        if (await db.Applications.AnyAsync(a => a.ClientId == options.ClientId)) return;
+        if (options is null || string.IsNullOrWhiteSpace(options.Name)) return;
 
-        var scopes = await db.Scopes.Where(s => options.Scopes.Contains(s.Name)).ToListAsync();
+        var name = options.Name.Trim();
+        if (await db.Applications.AnyAsync(application => application.Name == name)) return;
 
-        // Garde-fou contre les fautes de frappe dans la configuration
-        var unknown = options.Scopes.Except(scopes.Select(s => s.Name)).ToList();
+        var scopes = await db.Scopes.Where(scope => ConfiguredApplicationScopes.Contains(scope.Name)).ToListAsync();
+
+        // Garde-fou si le catalogue de scopes ne contient pas une autorisation attendue.
+        var unknown = ConfiguredApplicationScopes.Except(scopes.Select(scope => scope.Name), StringComparer.Ordinal).ToList();
         if (unknown.Count > 0)
             throw new InvalidOperationException(
-                $"Scopes inconnus dans Seed:Application:Scopes : {string.Join(", ", unknown)}");
+                $"Scopes inconnus pour l'application configurée : {string.Join(", ", unknown)}");
 
         db.Applications.Add(new Application
         {
-            Name = string.IsNullOrWhiteSpace(options.Name) ? options.ClientId : options.Name,
-            ClientId = options.ClientId,
-            IsFirstParty = options.IsFirstParty,
+            Name = name,
+            ClientId = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16)),
             // Pas de secret = client public (PKCE uniquement)
             ClientSecretHash = string.IsNullOrWhiteSpace(options.ClientSecret)
                 ? null
                 : hashPassword(options.ClientSecret),
             AllowedScopes = scopes.Select(s => new ApplicationScope { Scope = s }).ToList(),
-            RedirectUris = options.RedirectUris
+            RedirectUris = (options.RedirectUris ?? [])
+                .Where(uri => !string.IsNullOrWhiteSpace(uri))
+                .Select(uri => uri.Trim())
+                .Distinct(StringComparer.Ordinal)
                 .Select(uri => new ApplicationRedirectUri { Uri = uri })
                 .ToList(),
         });
@@ -244,12 +265,9 @@ public static class DbInitializer
 public sealed class SeedApplicationOptions
 {
     public string Name { get; set; } = "";
-    public string ClientId { get; set; } = "";
 
     /// <summary>Secret en clair (user-secrets / variable d'environnement), haché avant stockage. Vide = client public.</summary>
     public string? ClientSecret { get; set; }
 
-    public bool IsFirstParty { get; set; }
     public string[] RedirectUris { get; set; } = [];
-    public string[] Scopes { get; set; } = [];
 }
