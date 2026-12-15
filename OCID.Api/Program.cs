@@ -48,6 +48,21 @@ try
     builder.Services.AddJwtAuthentication(builder.Configuration);
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddOpenApiWithQueryVerb();
+    builder.Services.AddOpenApi(options =>
+    {
+        options.AddDocumentTransformer((document, _, _) =>
+        {
+            document.Servers =
+            [
+                new OpenApiServer { Url = "/" },
+                new OpenApiServer
+                {
+                    Url = "https://func-caltech-auth-dev-idj-f5buc4aqajh6d7dx.francecentral-01.azurewebsites.net/"
+                }
+            ];
+            return Task.CompletedTask;
+        });
+    });
     builder.Services.AddSwaggerGen(options =>
     {
         options.SwaggerDoc("v1", new OpenApiInfo
